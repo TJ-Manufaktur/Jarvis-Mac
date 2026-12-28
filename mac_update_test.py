@@ -79,7 +79,13 @@ def pruefen():
             raise AssertionError("falsche Pruefsumme angenommen")
         except mac_update.UpdateFehler:
             assert not (Path(ordner) / "Jarvis.dmg").exists()
-    assert mac_update.app_pfad() is None                       # aus dem Quellcode: kein App-Pfad
+    import sys
+
+    if getattr(sys, "frozen", False):
+        if sys.platform == "darwin":
+            assert str(mac_update.app_pfad()).endswith(".app"), mac_update.app_pfad()
+    else:
+        assert mac_update.app_pfad() is None                   # aus dem Quellcode: kein App-Pfad
     # Update-Skript ist gueltiges bash
     with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
         f.write(mac_update.SKRIPT)
