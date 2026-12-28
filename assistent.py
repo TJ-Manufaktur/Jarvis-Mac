@@ -8094,7 +8094,7 @@ def selbsttest():
                 skills.neu_laden(KERN_WERKZEUGE, [])
                 zustand = {s["id"]: s for s in skills.liste()}
                 assert zustand["kaputt"]["fehler"] and "vergeben" in zustand["doppelt"]["fehler"], zustand
-                assert len(alle_werkzeuge()) == len(TOOLS)
+                assert len(alle_werkzeuge()) == len(_plattform_werkzeuge(TOOLS))
 
                 ergebnis = sa.ausbauen(lambda n: antworten.pop(0), "Wuerfeln lernen", KERN_WERKZEUGE, lambda t: None)
                 assert ergebnis["test_ok"] and ergebnis["reparaturen"] == 1, ergebnis["test_text"]
