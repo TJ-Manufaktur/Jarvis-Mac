@@ -3,7 +3,8 @@ onnxruntime
 openwakeword
 pvporcupine
 psutil
-pystray
-pycaw
+pystray; sys_platform == "win32"
+pycaw; sys_platform == "win32"
 sherpa-onnx
-uiautomation
+uiautomation; sys_platform == "win32"
+keyring; sys_platform == "darwin"

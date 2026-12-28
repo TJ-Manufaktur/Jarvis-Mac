@@ -83,6 +83,12 @@ def _dpapi(daten, verschluesseln):
 
 def schuetzen(text):
     roh = (text or "").encode("utf-8")
+    if sys.platform == "darwin":
+        import mac
+
+        kennung = mac.schluesselbund_speichern(text or "")
+        if kennung:
+            return "keychain:" + kennung
     if sys.platform == "win32":
         try:
             return "dpapi:" + base64.b64encode(_dpapi(roh, True)).decode()
@@ -93,6 +99,10 @@ def schuetzen(text):
 
 def entschuetzen(wert):
     art, _, daten = (wert or "").partition(":")
+    if art == "keychain":
+        import mac
+
+        return mac.schluesselbund_lesen(daten)
     roh = base64.b64decode(daten or "")
     if art == "dpapi":
         roh = _dpapi(roh, False)

@@ -411,6 +411,10 @@ VERBOTEN = re.compile(r"-verb\s+runas|\brunas\b|start-process[^|;]*-verb|format-
 
 def befehl_ausfuehren(befehl, ordner=None, zeitlimit=90):
     """PowerShell-Befehl als normaler Nutzer (ohne Adminrechte). Gibt Ausgabe (gekuerzt) zurueck."""
+    if sys.platform == "darwin":
+        import mac
+
+        return mac.befehl_ausfuehren(befehl, ordner, zeitlimit)
     if VERBOTEN.search(befehl or ""):
         return "Diesen Befehl fuehre ich nicht aus (Adminrechte oder systemkritisch)."
     try:
@@ -427,6 +431,10 @@ def befehl_ausfuehren(befehl, ordner=None, zeitlimit=90):
 
 def in_papierkorb(pfad):
     """Loescht in den Papierkorb (wiederherstellbar)."""
+    if sys.platform == "darwin":
+        import mac
+
+        return mac.in_papierkorb(pfad)
     from ctypes import wintypes
 
     class SHFILEOPSTRUCTW(ctypes.Structure):

@@ -543,6 +543,10 @@ def _taste(code, mal=1):
 
 
 def system_lautstaerke(aktion, wert=None):
+    if sys.platform == "darwin":
+        import mac
+
+        return mac.lautstaerke(aktion, wert)
     try:
         import comtypes
 
@@ -578,6 +582,10 @@ def system_lautstaerke(aktion, wert=None):
 
 
 def helligkeit(wert=None, aktion="setzen"):
+    if sys.platform == "darwin":
+        import mac
+
+        return mac.helligkeit(wert, aktion)
     code, aus, fehler = _ps("(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness")
     if code != 0 or not aus:
         return ("Die Helligkeit kann ich nur bei Laptop-Bildschirmen einstellen. "
@@ -592,6 +600,10 @@ def helligkeit(wert=None, aktion="setzen"):
 
 def energie(aktion):
     """sperren, ruhezustand, herunterfahren, neustarten, abbrechen (Herunterfahren abbrechen), abmelden."""
+    if sys.platform == "darwin":
+        import mac
+
+        return mac.energie(aktion)
     import ctypes
 
     if aktion == "sperren":

@@ -414,6 +414,9 @@ class Spieler:
             print(f"Interner Spieler ging nicht ({s.fehler}), versuche den Windows Media Player.")
         if senken and not lokal:
             raise MedienFehler("Dieser Sender laesst sich auf den Boxen nicht abspielen (Format). Versuch einen anderen.")
+        if sys.platform == "darwin":
+            raise MedienFehler("Dieser Sender sendet in einem Format (AAC), das Jarvis auf dem Mac noch nicht abspielen kann. "
+                               "Versuch einen anderen Sender oder sag den Namen etwas genauer.")
         if sys.platform != "win32":
             raise MedienFehler("Abspielen geht nur unter Windows.")
         umgebung = dict(os.environ, JARVIS_URL=str(url), JARVIS_LAUT=f"{max(0.05, min(1.0, lautstaerke)):.2f}",

@@ -42,6 +42,9 @@ def skills_ordner():
         ordner.mkdir(parents=True, exist_ok=True)
         return ordner
     basis = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        # nie in die App selbst schreiben (Jarvis.app/Contents/...) - sonst ist sie nach einem Update weg
+        basis = Path.home() / "Library" / "Application Support" / "Jarvis"
     ordner = basis / "Skills"
     try:
         ordner.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,131 @@
+# Jarvis fuer macOS: testet bei jedem Push und baut Jarvis.app + Jarvis.dmg (Apple-Chip, M1 und neuer).
+# Ohne Apple-Signatur (nur ad-hoc signiert) und ohne GitHub-Zugangscode. Auf main entsteht ein Release in DIESEM
+# Projekt (TJ-Manufaktur/Jarvis-Mac) mit dem Namen v<Version>-mac, sonst nur ein Download unter Actions > Artifacts.
+name: Mac
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pakete
+        run: |
+          brew install portaudio
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+          # optionale Pakete einzeln - eines, das es fuer den Mac nicht gibt, soll den Bau nicht stoppen
+          grep -v '^\s*$' optional.txt | while read -r paket; do pip install "$paket" || echo "::warning::$paket nicht installiert"; done
+
+      - name: Modelle laden (mit Pruefsumme)
+        run: |
+          python -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])" || echo "::warning::openWakeWord-Modell fehlt"
+          python -c "import stimmprofile as s; s.modell_sicherstellen([], 'modelle'); print('Stimm-Modell ok')"
+          python -c "import wortsuche as w; w.modell_sicherstellen([], 'modelle'); print('Wort-Modell ok')"
+
+      - name: Tests ohne Internet
+        run: |
+          python mac_test.py
+          python alltag_test.py
+          python medien_test.py
+          python boxen_test.py
+          python extras_test.py
+          python stimme_test.py
+
+      - name: Selbsttest (aus dem Quellcode)
+        run: |
+          python -c "import assistent, sys; sys.exit(0 if assistent.selbsttest() else 1)" || { cat "$TMPDIR/jarvis_selftest.txt"; exit 1; }
+          cat "$TMPDIR/jarvis_selftest.txt"
+
+      - name: Version lesen
+        id: ver
+        run: |
+          v=$(python -c "import re;print(re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', open('assistent.py').read()).group(1))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Symbol (icns)
+        run: |
+          python -c "from PIL import Image; Image.open('icon.ico').save('Jarvis.icns')"
+
+      - name: Programm bauen (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name Jarvis --icon Jarvis.icns \
+            --osx-bundle-identifier de.tj-manufaktur.jarvis \
+            --add-data "wallpaper:wallpaper" --add-data "icon.ico:." --add-data "modelle:modelle" --add-data "testdaten:testdaten" \
+            --collect-data customtkinter --collect-all openwakeword --collect-all onnxruntime \
+            --collect-all pvporcupine --collect-all edge_tts --collect-all speech_recognition \
+            --hidden-import psutil --hidden-import updater --hidden-import selbstausbau --hidden-import persoenlichkeit \
+            --hidden-import spotify --hidden-import spotify_test --hidden-import mac --hidden-import mac_test \
+            --hidden-import keyring.backends.macOS --collect-all keyring \
+            --hidden-import alltag --hidden-import alltag_test --hidden-import medien --hidden-import medien_test \
+            --hidden-import schnell --hidden-import audiogeraete --hidden-import spracherkennung --hidden-import ablage \
+            --hidden-import sichern --hidden-import waechter --hidden-import datenschutz --hidden-import teilen \
+            --hidden-import extras_test --hidden-import tarfile --hidden-import bz2 --collect-all qrcode \
+            --hidden-import boxen --hidden-import boxen_test --hidden-import kochen --hidden-import pakete \
+            --hidden-import fehlerbericht --hidden-import imaplib --hidden-import email.header --hidden-import email.utils \
+            --hidden-import miniaudio --hidden-import _miniaudio --hidden-import _cffi_backend --hidden-import wave \
+            --hidden-import zoneinfo --hidden-import stimmprofile --collect-all sherpa_onnx --hidden-import chatgpt_abo \
+            --hidden-import chatgpt_test --hidden-import bedienen --hidden-import skills --hidden-import lively \
+            --hidden-import kalender --hidden-import wortsuche --hidden-import wortsuche_test --collect-all sentencepiece \
+            --hidden-import twitch --hidden-import twitch_test --hidden-import aiohttp.web --hidden-import kalender_test \
+            --collect-all icalendar --collect-all recurring_ical_events --collect-all x_wr_timezone --collect-data tzdata \
+            --hidden-import dateutil.rrule --hidden-import csv --hidden-import sqlite3 --hidden-import xml.etree.ElementTree \
+            --hidden-import calendar --hidden-import statistics --hidden-import uuid --hidden-import zipfile \
+            --hidden-import stimme --hidden-import stimme_test \
+            assistent.py
+
+      - name: Info.plist (Mikrofon-Hinweis, Version) und ad-hoc signieren
+        run: |
+          plist=dist/Jarvis.app/Contents/Info.plist
+          v="${{ steps.ver.outputs.version }}"
+          plutil -replace NSMicrophoneUsageDescription -string "Jarvis hoert auf 'Hey Jarvis' und versteht, was du sagst." "$plist"
+          plutil -replace NSAppleEventsUsageDescription -string "Jarvis steuert damit Lautstaerke, Papierkorb und Programme auf deinen Wunsch." "$plist"
+          plutil -replace CFBundleShortVersionString -string "$v" "$plist"
+          plutil -replace CFBundleVersion -string "$v" "$plist"
+          plutil -replace LSMinimumSystemVersion -string "12.0" "$plist"
+          codesign --force --deep --sign - dist/Jarvis.app
+          codesign --verify --deep dist/Jarvis.app && echo "ad-hoc signiert"
+
+      - name: Selbsttest der fertigen App
+        run: |
+          rm -f "$TMPDIR/jarvis_selftest.txt"
+          dist/Jarvis.app/Contents/MacOS/Jarvis --selftest || true
+          cat "$TMPDIR/jarvis_selftest.txt"
+          grep -q "^BESTANDEN" "$TMPDIR/jarvis_selftest.txt"
+
+      - name: Jarvis.dmg erstellen
+        run: |
+          mkdir -p dmg release
+          cp -R dist/Jarvis.app dmg/
+          ln -s /Applications dmg/Programme
+          hdiutil create -volname "Jarvis" -srcfolder dmg -ov -format UDZO release/Jarvis.dmg
+          (cd release && shasum -a 256 Jarvis.dmg > Jarvis.dmg.sha256 && cat Jarvis.dmg.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-mac-${{ steps.ver.outputs.version }}
+          path: release/
+
+      - name: Release in Jarvis-Mac (nur main, nur neue Version)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v${{ steps.ver.outputs.version }}-mac"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/Jarvis.dmg release/Jarvis.dmg.sha256 --clobber
+          else
+            gh release create "$tag" release/Jarvis.dmg release/Jarvis.dmg.sha256 --title "Jarvis ${{ steps.ver.outputs.version }} fuer Mac" \
+              --notes "Jarvis fuer macOS (Apple-Chip, macOS 12 oder neuer). Installation: siehe MAC-INSTALLATION.md."
+          fi
