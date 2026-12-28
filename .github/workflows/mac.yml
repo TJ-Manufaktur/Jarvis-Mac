@@ -111,10 +111,26 @@ jobs:
           cat "$TMPDIR/jarvis_selftest.txt"
           grep -q "^BESTANDEN" "$TMPDIR/jarvis_selftest.txt"
 
+      - name: Helfer-Test (Menueleiste + Live-Wallpaper) mit Bildschirmfoto
+        run: |
+          mkdir -p release
+          python -c "import assistent, time; assistent.hud_server_starten(8765); time.sleep(40)" &
+          HUD=$!
+          sleep 4
+          dist/Jarvis.app/Contents/MacOS/Jarvis --mac-helfer 8765 $HUD 1 1 &
+          HELFER=$!
+          sleep 12
+          screencapture -x release/helfer-test.png || echo "::warning::kein Bildschirmfoto"
+          if kill -0 $HELFER 2>/dev/null; then echo "Helfer laeuft"; else echo "::error::Helfer ist abgestuerzt"; exit 1; fi
+          kill $HUD; sleep 4
+          if kill -0 $HELFER 2>/dev/null; then echo "::error::Helfer beendet sich nicht mit Jarvis"; kill $HELFER; exit 1; fi
+          echo "Helfer hat sich mit Jarvis beendet"
+
       - name: Jarvis.dmg erstellen
         run: |
           mkdir -p dmg release
           cp -R dist/Jarvis.app dmg/
+          mv release/helfer-test.png . 2>/dev/null || true
           ln -s /Applications dmg/Programme
           hdiutil create -volname "Jarvis" -srcfolder dmg -ov -format UDZO release/Jarvis.dmg
           (cd release && shasum -a 256 Jarvis.dmg > Jarvis.dmg.sha256 && cat Jarvis.dmg.sha256)
@@ -123,6 +139,13 @@ jobs:
         with:
           name: Jarvis-mac-${{ steps.ver.outputs.version }}
           path: release/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: helfer-test-bild
+          path: helfer-test.png
+          if-no-files-found: ignore
 
       - name: Release fuer automatische Updates (nur main, nur mit Secret MAC_UPDATES_TOKEN)
         if: github.ref == 'refs/heads/main'
