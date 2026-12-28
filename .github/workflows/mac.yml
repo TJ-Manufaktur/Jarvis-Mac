@@ -37,6 +37,7 @@ jobs:
       - name: Tests ohne Internet
         run: |
           python mac_test.py
+          python lokale_ki_test.py
           python alltag_test.py
           python medien_test.py
           python boxen_test.py
@@ -66,7 +67,7 @@ jobs:
             --collect-data customtkinter --collect-all openwakeword --collect-all onnxruntime \
             --collect-all pvporcupine --collect-all edge_tts --collect-all speech_recognition \
             --hidden-import psutil --hidden-import updater --hidden-import selbstausbau --hidden-import persoenlichkeit \
-            --hidden-import spotify --hidden-import spotify_test --hidden-import mac --hidden-import mac_test \
+            --hidden-import spotify --hidden-import spotify_test --hidden-import mac --hidden-import mac_test --hidden-import lokale_ki --hidden-import lokale_ki_test \
             --hidden-import keyring.backends.macOS --collect-all keyring \
             --hidden-import alltag --hidden-import alltag_test --hidden-import medien --hidden-import medien_test \
             --hidden-import schnell --hidden-import audiogeraete --hidden-import spracherkennung --hidden-import ablage \

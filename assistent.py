@@ -60,7 +60,7 @@ ANBIETER = {
     "openrouter": ("https://openrouter.ai/api/v1/chat/completions",
                    "openrouter/auto", "OpenRouter (viele Modelle, Guthaben noetig)"),
     "ollama": ("http://localhost:11434/v1/chat/completions",
-               "llama3.1", "Ollama (lokal auf dem PC, kostenlos, kein Schluessel)"),
+               "qwen3.5:4b", "Ollama - lokale KI wie Qwen oder Gemma (kostenlos, kein Schluessel)"),
     "claude_abo": ("claude-code", "haiku",
                    "Claude ueber dein Claude-Abo (Claude Code installiert und angemeldet)"),
     "chatgpt_abo": ("chatgpt", "",
@@ -72,6 +72,7 @@ DEFAULT_CONFIG = {
     "anbieter": "gemini",
     "api_key": "",
     "model": "gemini-3.5-flash-lite",
+    "lokal_nachdenken": False,   # Ollama-Modelle (Qwen, Gemma) vor der Antwort "nachdenken" lassen (langsamer)
     "ha_url": "http://homeassistant.local:8123",
     "ha_token": "",
     "sprachausgabe": True,
@@ -2099,6 +2100,8 @@ class Assistent:
             nutzlast["tools"] = werkzeuge if isinstance(werkzeuge, list) else alle_werkzeuge()
         if anbieter == "gemini":
             nutzlast["reasoning_effort"] = "low"  # weniger "Nachdenken" = deutlich schnellere Antworten
+        if anbieter == "ollama" and not cfg.get("lokal_nachdenken"):
+            nutzlast["reasoning_effort"] = "none"  # Qwen/Gemma: ohne langes Nachdenken antworten (Sprachassistent)
         versuch = 0
         while True:
             try:
@@ -5831,6 +5834,7 @@ class EinstellungsFenster(ctk.CTkToplevel):
                         variable=self.neugier_var).pack(anchor="w", padx=8, pady=(6, 0))
         rahmen = seiten["KI"]
         feld("model", "Modell (wird beim Wechsel des Anbieters automatisch gesetzt)")
+        self.lokale_ki_bereich(rahmen, cfg)
         rahmen = seiten["Persoenlichkeit"]
         feld("name", "Name des Assistenten")
         ctk.CTkLabel(rahmen, text=f"Persoenliche Einstellungen (Anrede, Charakter, Wetter-Ort, ...) gelten fuer das Profil: "
@@ -6221,6 +6225,70 @@ class EinstellungsFenster(ctk.CTkToplevel):
     def chatgpt_trennen(self):
         def arbeiten():
             self._chatgpt_spaeter(chatgpt_client().trennen())
+        threading.Thread(target=arbeiten, daemon=True).start()
+
+    def lokale_ki_bereich(self, rahmen, cfg):
+        import lokale_ki
+
+        ctk.CTkLabel(rahmen, text="Lokale KI (Qwen, Gemma)", font=("Segoe UI", 15, "bold"), anchor="w"
+                     ).pack(fill="x", padx=8, pady=(16, 0))
+        ram = lokale_ki.arbeitsspeicher_gb()
+        ctk.CTkLabel(rahmen, text="Laeuft komplett auf diesem Rechner ueber das kostenlose Programm Ollama - deine Fragen "
+                                  "verlassen ihn nicht, kein Schluessel, kein Abo. Langsamer und etwas weniger schlau als "
+                                  "Gemini oder ChatGPT, je nach Modell und Rechner."
+                                  + (f" Dieser Rechner hat {ram} GB Arbeitsspeicher." if ram else ""),
+                     text_color="gray", anchor="w", justify="left", wraplength=600).pack(fill="x", padx=8)
+        self.lokal_namen = {lokale_ki.anzeige(m): m for m in lokale_ki.MODELLE}
+        jetzt = cfg.get("model") if cfg.get("anbieter") == "ollama" and cfg.get("model") in lokale_ki.MODELLE \
+            else lokale_ki.vorschlag(ram)
+        self.lokal_var = ctk.StringVar(value=lokale_ki.anzeige(jetzt))
+        ctk.CTkOptionMenu(rahmen, values=list(self.lokal_namen), variable=self.lokal_var).pack(fill="x", padx=8, pady=(6, 0))
+        zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile.pack(fill="x", padx=8, pady=6)
+        ctk.CTkButton(zeile, text="Laden und verwenden", command=self.lokale_ki_laden).pack(side="left")
+        ctk.CTkButton(zeile, text="Ollama herunterladen", fg_color="#0b3a4a", hover_color="#145b73",
+                      command=lambda: __import__("webbrowser").open(lokale_ki.DOWNLOAD_SEITE)).pack(side="left", padx=6)
+        self.lokal_nachdenken_var = ctk.BooleanVar(value=bool(cfg.get("lokal_nachdenken", False)))
+        ctk.CTkCheckBox(rahmen, text="Vor der Antwort nachdenken lassen (gruendlicher, aber deutlich langsamer)",
+                        variable=self.lokal_nachdenken_var).pack(anchor="w", padx=8)
+        self.lokal_zustand = ctk.CTkLabel(rahmen, text="", text_color="gray", anchor="w", justify="left", wraplength=600)
+        self.lokal_zustand.pack(fill="x", padx=8)
+
+    def lokale_ki_laden(self):
+        import lokale_ki
+
+        modell = self.lokal_namen.get(self.lokal_var.get())
+        if not modell:
+            return
+        if not lokale_ki.laeuft():
+            self.lokal_zustand.configure(text="Ollama ist nicht gestartet. Bitte zuerst 'Ollama herunterladen', installieren "
+                                              "und einmal oeffnen - dann hier noch einmal 'Laden und verwenden'.",
+                                         text_color="#e0a040")
+            return
+        if not messagebox.askyesno(APP_NAME, f"{lokale_ki.anzeige(modell)}\n\nJetzt laden (falls noch nicht vorhanden) und "
+                                             "als KI verwenden?", parent=self):
+            return
+
+        def melden(text):
+            self.master.im_ui(lambda: self.winfo_exists() and self.lokal_zustand.configure(text=text, text_color="gray"))
+
+        def fertig():
+            if not self.winfo_exists():
+                return
+            self.anbieter_var.set(ANBIETER["ollama"][2])
+            self.felder["model"].delete(0, "end")
+            self.felder["model"].insert(0, modell)
+            self.felder["api_key"].delete(0, "end")
+            self.lokal_zustand.configure(text=f"Fertig. {lokale_ki.MODELLE[modell]['name']} ist eingestellt - "
+                                              "bitte 'Speichern' klicken.", text_color="#3aa0c8")
+
+        def arbeiten():
+            try:
+                if not lokale_ki.ist_vorhanden(modell, lokale_ki.vorhandene()):
+                    lokale_ki.laden(modell, melden)
+                self.master.im_ui(fertig)
+            except Exception as e:
+                melden(f"Das hat nicht geklappt: {e}")
         threading.Thread(target=arbeiten, daemon=True).start()
 
     def anbieter_gewechselt(self, anzeige):
@@ -6620,6 +6688,8 @@ class EinstellungsFenster(ctk.CTkToplevel):
             cfg[k] = e.get().strip()
         cfg["anbieter"] = self.anbieter_namen.get(self.anbieter_var.get(), "gemini")
         cfg["chatgpt_hintergrund"] = bool(self.chatgpt_hintergrund_var.get())
+        if hasattr(self, "lokal_nachdenken_var"):
+            cfg["lokal_nachdenken"] = bool(self.lokal_nachdenken_var.get())
         cfg["folgefragen"] = bool(self.folge_var.get())
         try:
             cfg["folge_sekunden"] = max(2, min(15, int(float(str(cfg.get("folge_sekunden") or 5).replace(",", ".")))))
@@ -8433,6 +8503,15 @@ def selbsttest():
         return "Ablageorte, Listen teilen (QR), Sichern, Waechter, Datenschutz, Spracherkennung (Stufen), fruehere Versionen"
 
     pruefe("Spracherkennung, Sichern, Waechter, Datenschutz, Ablage", extras_pruefen)
+
+    def lokale_ki_pruefen():
+        import lokale_ki_test
+
+        assert lokale_ki_test.pruefen()
+        assert DEFAULT_CONFIG["lokal_nachdenken"] is False
+        return "Qwen/Gemma ueber Ollama: Auswahl nach Arbeitsspeicher, Download, Pruefung (simuliert)"
+
+    pruefe("Lokale KI (Ollama: Qwen, Gemma)", lokale_ki_pruefen)
 
     def mac_pruefen():
         import mac_test

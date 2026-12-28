@@ -55,6 +55,8 @@ Herunterfahren (pmset/System Events, mit „Abbrechen“), Terminal-Befehle (zsh
 `~/.Trash`), Töne und Ersatzstimme (afplay/say), **macOS-Stimmen** in der Stimmauswahl (`mac:<Name>`, `say` als WAV durch
 denselben Sprachstrom, auch für die Boxen), Passwörter im **Schlüsselbund** (`keyring`, statt DPAPI), Skills nach
 Application Support, kein Zugangscode/kein GitHub-Token, Fenster schließen = ins Dock, Cmd+Q beendet sauber.
+Lokale KI: `lokale_ki.py` (Ollama, Modellauswahl Qwen 3.5/3.6 und Gemma 4 nach Arbeitsspeicher, Download ueber
+`/api/pull`, `reasoning_effort: none` fuer schnelle Antworten, Einstellung `lokal_nachdenken`), Test `lokale_ki_test.py`.
 Der KI werden die Windows-only-Werkzeuge (`mac.NUR_WINDOWS_WERKZEUGE`) nicht angeboten.
 Bau: `.github/workflows/mac.yml` → `Jarvis.app` + `Jarvis.dmg` (ad-hoc signiert, Apple-Chip, macOS 13+), Selbsttest
 der fertigen App, Release `v<Version>-mac` in diesem Projekt. Installation für Nutzer: `MAC-INSTALLATION.md`.

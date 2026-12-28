@@ -78,6 +78,19 @@ Danach einfach **„Hey Jarvis“** sagen.
   deutschen **macOS-Stimmen** – sie laufen ohne Internet. Schönere Stimmen (Premium/Erweitert) laden:
   Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → bei **Systemstimme** auf ⓘ bzw.
   **Stimmen verwalten** → **Deutsch** → z. B. „Anna (Premium)“ laden. Danach Jarvis neu starten.
+- **Lokale KI ohne Internet (Qwen, Gemma):** Statt Gemini kann Jarvis eine KI direkt auf dem Mac nutzen – deine Fragen
+  verlassen ihn dann nicht. Dafür einmal das kostenlose Programm **Ollama** von ollama.com/download installieren und
+  öffnen. Dann in Jarvis: Einstellungen → **KI** → **Lokale KI (Qwen, Gemma)** → Modell wählen → **Laden und verwenden**
+  → **Speichern**. Jarvis schlägt das passende Modell für deinen Arbeitsspeicher vor:
+
+  | Arbeitsspeicher des Macs | passendes Modell | Download |
+  |---|---|---|
+  | 8 GB | Qwen 3.5 klein oder Gemma 4 klein | ca. 4–7 GB |
+  | 16 GB | Gemma 4 mittel oder Qwen 3.5 mittel | ca. 8–10 GB |
+  | 24 GB | Gemma 4 groß | ca. 8 GB |
+  | 32 GB und mehr | Qwen 3.6 sehr groß | ca. 19 GB |
+
+  Lokale Modelle antworten langsamer und sind etwas weniger schlau als Gemini – dafür kostenlos und privat.
 - **Mit dem Mac starten:** Systemeinstellungen → **Allgemein** → **Anmeldeobjekte** → bei „Beim Anmelden öffnen“ auf
   **+** → **Jarvis** wählen.
 - Jarvis liegt nach dem Schließen des Fensters im **Dock** und hört weiter zu. Ganz beenden: im Dock Rechtsklick →
