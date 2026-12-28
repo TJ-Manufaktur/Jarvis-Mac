@@ -127,6 +127,7 @@ DEFAULT_CONFIG = {
     "twitch_pause": 15,          # Sekunden zwischen zwei Antworten insgesamt
     "im_hintergrund_starten": False,
     "auto_update": True,
+    "mac_update_quelle": "",     # Mac: GitHub-Projekt mit den Mac-Releases (leer = TJ-Manufaktur/Jarvis-Mac-Updates)
     "unterbrechen": True,
     "nachfrage_zuhoeren": True,  # endet die Antwort mit einer Frage, direkt weiter zuhoeren (ohne "Hey Jarvis")
     "gespraechsmodus": False,    # nach JEDER gesprochenen Antwort kurz weiter zuhoeren
@@ -3164,13 +3165,37 @@ def hud_status_json():
     return json.dumps(daten).encode("utf-8")
 
 
+# Mac-Helfer (Menueleiste/Wallpaper): Befehle ueber /aktion nur mit diesem Schluessel
+HELFER = {"schluessel": None, "aktion": None}
+HELFER_AKTIONEN = {"zeigen", "stopp", "fehlerbericht", "einstellungen", "beenden"}
+
+
+def helfer_aktion_pruefen(abfrage):
+    """Aus '?was=...&schluessel=...' -> Aktion oder None (falscher/fehlender Schluessel, unbekannte Aktion)."""
+    import hmac
+    import urllib.parse
+
+    werte = urllib.parse.parse_qs(abfrage or "")
+    was, schluessel = (werte.get("was") or [""])[0], (werte.get("schluessel") or [""])[0]
+    if not HELFER["schluessel"] or not hmac.compare_digest(schluessel, HELFER["schluessel"]):
+        return None
+    return was if was in HELFER_AKTIONEN else None
+
+
 def hud_server_starten(port):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             pfad = self.path.split("?")[0]
-            if pfad in ("/obs", "/obs/"):
+            if pfad == "/aktion":
+                was = helfer_aktion_pruefen(self.path.partition("?")[2])
+                self.send_response(200 if was else 403)
+                self.end_headers()
+                if was and HELFER["aktion"]:
+                    HELFER["aktion"](was)
+                return
+            if pfad in ("/obs", "/obs/", "/hud", "/hud/"):
                 # HUD fuer OBS (Browserquelle): dieselbe Seite, durchsichtiger Hintergrund
                 try:
                     with open(ressource(os.path.join("wallpaper", "index.html")), "rb") as f:
@@ -3217,6 +3242,19 @@ def hud_server_starten(port):
         return None
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
+
+
+def mac_helfer_symbol():
+    """Kleines Bild fuer die Menueleiste (aus dem App-Symbol, einmal erzeugt)."""
+    ziel = daten_ordner() / "menueleiste.png"
+    if not ziel.exists():
+        try:
+            from PIL import Image
+
+            Image.open(ressource("icon.ico")).convert("RGBA").resize((36, 36)).save(ziel)
+        except Exception:
+            return None
+    return str(ziel)
 
 
 def tray_starten(app):
@@ -3362,6 +3400,9 @@ class App(ctk.CTk):
         self.stream_chat = StreamChat(self)
         self.after(3000, self.stream_chat.neu_starten)
         self.tray = tray_starten(self)
+        self.helfer = None
+        if sys.platform == "darwin":
+            self.after(1500, self.mac_helfer_starten)
         self.protocol("WM_DELETE_WINDOW", self.schliessen_geklickt)
         if sys.platform == "darwin":
             try:
@@ -3434,10 +3475,7 @@ class App(ctk.CTk):
         import updater
 
         if sys.platform == "darwin":
-            if not still:
-                messagebox.showinfo(APP_NAME, "Auf dem Mac gibt es neue Versionen als neue Datei 'Jarvis.dmg'. Einfach "
-                                              "installieren wie beim ersten Mal - Einstellungen und Gedaechtnis bleiben.",
-                                    parent=self)
+            self.mac_update_pruefen(still)
             return
         if not updater.is_installed():
             if not still:
@@ -3512,8 +3550,21 @@ class App(ctk.CTk):
 
         anrede = load_config().get("anrede", "Sir")
         if sys.platform == "darwin":
-            return (f"Ich bin Version {APP_VERSION}, {anrede}. Auf dem Mac kommen neue Versionen als neue Datei "
-                    "Jarvis.dmg, die installierst du wie beim ersten Mal.")
+            import mac_update
+
+            if not mac_update.app_pfad():
+                return f"Ich laufe gerade aus dem Quellcode, {anrede}. Updates gibt es nur in der installierten App."
+            try:
+                info = mac_update.pruefen(load_config().get("mac_update_quelle") or mac_update.QUELLE_STANDARD,
+                                          mac_update.eigener_bau(ressource))
+            except Exception as e:
+                return f"Ich konnte gerade nicht nach Updates schauen, {anrede}. {e}"
+            if not info:
+                return f"Ich bin auf dem neuesten Stand, {anrede}. Version {APP_VERSION}."
+            if nur_pruefen:
+                return f"Es gibt eine neue Version, {anrede}: {info['name']}. Soll ich sie installieren?"
+            self.im_ui(lambda: self.mac_update_pruefen(False))
+            return f"Es gibt eine neue Version, {anrede}. Ich frage dich gleich im Fenster, ob ich sie installieren soll."
         if not updater.is_installed():
             return (f"Ich laufe gerade aus dem Quellcode, {anrede}, Version {APP_VERSION}. Updates spiele ich nur in der "
                     "installierten Version selbst ein. Einen Neustart kann ich trotzdem machen.")
@@ -3567,10 +3618,103 @@ class App(ctk.CTk):
 
         threading.Thread(target=arbeiten, daemon=True).start()
 
+    def mac_update_pruefen(self, still=False):
+        """Mac: neue Version suchen, nachfragen, laden (mit Pruefsumme), App ersetzen, neu starten."""
+        import mac_update
+
+        if not mac_update.app_pfad():
+            if not still:
+                messagebox.showinfo(APP_NAME, "Updates gibt es nur in der installierten App (nicht beim Start aus dem "
+                                              "Quellcode).", parent=self)
+            return
+        quelle = load_config().get("mac_update_quelle") or mac_update.QUELLE_STANDARD
+
+        def pruefen():
+            try:
+                info = mac_update.pruefen(quelle, mac_update.eigener_bau(ressource))
+            except Exception as e:
+                if not still:
+                    self.im_ui(lambda f=e: messagebox.showerror(APP_NAME, f"Update-Pruefung fehlgeschlagen: {f}", parent=self))
+                return
+            if not info:
+                if not still:
+                    self.im_ui(lambda: messagebox.showinfo(APP_NAME, f"Jarvis ist aktuell (Version {APP_VERSION}).", parent=self))
+                return
+            self.im_ui(lambda: self._mac_update_fragen(info))
+
+        threading.Thread(target=pruefen, daemon=True).start()
+
+    def _mac_update_fragen(self, info):
+        import mac_update
+
+        text = f"Eine neue Jarvis-Version ist da: {info['name']}."
+        if info.get("notes"):
+            text += "\n\n" + info["notes"][:800]
+        if not messagebox.askyesno(APP_NAME, text + "\n\nJetzt installieren? Jarvis startet danach neu.", parent=self):
+            return
+
+        def laden():
+            try:
+                dmg = mac_update.laden(info, self.status)
+                mac_update.installieren(dmg, mac_update.app_pfad(), daten_ordner() / "update_protokoll.txt")
+            except Exception as e:
+                self.im_ui(lambda f=e: messagebox.showerror(APP_NAME, f"Update fehlgeschlagen: {f}", parent=self))
+                return
+            self.status("Update wird installiert - Jarvis startet gleich neu.")
+            self.im_ui(self.beenden)
+
+        threading.Thread(target=laden, daemon=True).start()
+
+    def mac_helfer_starten(self):
+        """Mac: Menueleisten-Symbol und (falls gewaehlt) HUD als Live-Wallpaper in einem eigenen Prozess."""
+        import secrets
+        import subprocess
+
+        import waechter
+
+        self.mac_helfer_beenden()
+        cfg = load_config()
+        HELFER["schluessel"] = secrets.token_urlsafe(24)
+        HELFER["aktion"] = self.helfer_aktion
+        wallpaper = cfg.get("wallpaper_modus") == "mac"
+        befehl = waechter.startbefehl() + ["--mac-helfer", str(int(cfg.get("hud_port", 8765))), str(os.getpid()),
+                                           "1" if wallpaper else "0", "1" if cfg.get("wallpaper_alle_monitore", True) else "0"]
+        try:
+            self.helfer = subprocess.Popen(befehl, env=dict(os.environ, JARVIS_HELFER_SCHLUESSEL=HELFER["schluessel"]),
+                                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                           close_fds=True)
+        except Exception as e:
+            print(f"Mac-Helfer nicht gestartet: {e}")
+
+    def mac_helfer_beenden(self):
+        if getattr(self, "helfer", None) and self.helfer.poll() is None:
+            try:
+                self.helfer.terminate()
+            except Exception:
+                pass
+        self.helfer = None
+
+    def helfer_aktion(self, was):
+        """Aus dem Menueleisten-Symbol (laeuft im HUD-Server-Thread)."""
+        if was == "zeigen":
+            self.im_ui(self.fenster_zeigen)
+        elif was == "stopp":
+            self.stoppen()
+        elif was == "fehlerbericht":
+            threading.Thread(target=lambda: self.melden("Jarvis", self.fehlerbericht_erstellen()), daemon=True).start()
+        elif was == "einstellungen":
+            self.im_ui(lambda: (self.fenster_zeigen(), self.einstellungen()))
+        elif was == "beenden":
+            self.im_ui(self.beenden)
+
     def wallpaper_geaendert(self, alt, neu):
         """Nach dem Speichern der Einstellungen: Lively ein- oder ausschalten."""
         import lively
 
+        if sys.platform == "darwin":
+            if any(alt.get(k) != neu.get(k) for k in ("wallpaper_modus", "wallpaper_alle_monitore")):
+                self.mac_helfer_starten()
+            return
         if sys.platform != "win32":
             return
         alt_modus, neu_modus = alt.get("wallpaper_modus"), neu.get("wallpaper_modus")
@@ -3782,6 +3926,8 @@ class App(ctk.CTk):
             except Exception:
                 pass
         hud_setzen(zustand="offline")
+        if sys.platform == "darwin":
+            self.mac_helfer_beenden()
         import waechter
 
         waechter.sauber_beendet(daten_ordner())
@@ -5932,21 +6078,27 @@ class EinstellungsFenster(ctk.CTkToplevel):
         rahmen = seiten["Desktop"]
         ctk.CTkLabel(rahmen, text="Wallpaper (HUD)", font=("Segoe UI", 15, "bold"), anchor="w").pack(fill="x", padx=8, pady=(4, 0))
         if sys.platform == "darwin":
-            ctk.CTkLabel(rahmen, text="Mac: Live-Wallpaper und das Bedienen fremder Fenster (Maus, Tastatur) gibt es auf dem "
-                                      "Mac noch nicht. Das HUD kannst du im Browser oder in OBS unter http://127.0.0.1:8765/obs "
-                                      "anzeigen. Programme starten, Dateien, Papierkorb und Terminal-Befehle gehen.",
+            ctk.CTkLabel(rahmen, text="Mac: 'Jarvis-HUD als Schreibtisch-Hintergrund' legt das HUD hinter die Schreibtisch-"
+                                      "Symbole (wird beim Speichern sofort aktiv). Das Bedienen fremder Fenster (Maus, "
+                                      "Tastatur) gibt es auf dem Mac noch nicht - Programme starten, Dateien, Papierkorb "
+                                      "und Terminal-Befehle gehen.",
                          text_color="#e0a040", anchor="w", justify="left", wraplength=480).pack(fill="x", padx=8, pady=(4, 0))
         ctk.CTkLabel(rahmen, text="Das Jarvis-HUD als Live-Wallpaper: mit Wallpaper Engine (kostenpflichtig) oder mit "
                                   "Lively (kostenlos, Open Source, ohne Adminrechte, Jarvis richtet es ein).", text_color="gray",
                      anchor="w", justify="left", wraplength=480).pack(fill="x", padx=8)
-        self.wp_modi = {"wallpaper_engine": "Wallpaper Engine", "lively": "Lively (kostenlos)", "aus": "Aus"}
-        self.wp_var = ctk.StringVar(value=self.wp_modi.get(cfg.get("wallpaper_modus", "wallpaper_engine"), "Wallpaper Engine"))
+        self.wp_modi = ({"mac": "Jarvis-HUD als Schreibtisch-Hintergrund", "aus": "Aus"} if sys.platform == "darwin" else
+                        {"wallpaper_engine": "Wallpaper Engine", "lively": "Lively (kostenlos)", "aus": "Aus"})
+        self.wp_var = ctk.StringVar(value=self.wp_modi.get(cfg.get("wallpaper_modus", "wallpaper_engine"),
+                                                          list(self.wp_modi.values())[-1 if sys.platform == "darwin" else 0]))
         wp_zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
         wp_zeile.pack(fill="x", padx=8, pady=(6, 0))
-        ctk.CTkOptionMenu(wp_zeile, values=list(self.wp_modi.values()), variable=self.wp_var, width=190).pack(side="left")
-        ctk.CTkButton(wp_zeile, text="Lively einrichten", width=140,
-                      command=lambda: (self.wp_var.set(self.wp_modi["lively"]),
-                                       master.lively_einrichten(alle=bool(self.wp_alle_var.get())))).pack(side="left", padx=(6, 0))
+        ctk.CTkOptionMenu(wp_zeile, values=list(self.wp_modi.values()), variable=self.wp_var,
+                          width=300 if sys.platform == "darwin" else 190).pack(side="left")
+        if sys.platform != "darwin":
+            ctk.CTkButton(wp_zeile, text="Lively einrichten", width=140,
+                          command=lambda: (self.wp_var.set(self.wp_modi["lively"]),
+                                           master.lively_einrichten(alle=bool(self.wp_alle_var.get())))
+                          ).pack(side="left", padx=(6, 0))
         self.wp_alle_var = ctk.BooleanVar(value=bool(cfg.get("wallpaper_alle_monitore", True)))
         self.wp_alle_box = ctk.CTkCheckBox(rahmen, text="Auf allen Monitoren anzeigen", variable=self.wp_alle_var)
         self.wp_alle_box.pack(anchor="w", padx=8, pady=(6, 0))
@@ -6056,8 +6208,8 @@ class EinstellungsFenster(ctk.CTkToplevel):
                      "unten ueber 'Fruehere Version' zurueck.", text_color="gray", anchor="w", justify="left",
                      wraplength=480).pack(fill="x", padx=8)
         if sys.platform == "darwin":
-            ctk.CTkLabel(rahmen, text="Mac: Neue Versionen kommen als neue Datei 'Jarvis.dmg' und werden wie beim ersten Mal "
-                                      "installiert (kein Zugangscode noetig). Einstellungen und Gedaechtnis bleiben erhalten.",
+            ctk.CTkLabel(rahmen, text="Mac: Jarvis sucht neue Versionen selbst, laedt sie (mit Pruefsumme), ersetzt die App "
+                                      "und startet neu - ohne Zugangscode. Einstellungen und Gedaechtnis bleiben erhalten.",
                          text_color="gray", anchor="w", justify="left", wraplength=480).pack(fill="x", padx=8, pady=(10, 0))
         else:
             self.zugang_bereich(rahmen)
@@ -6728,7 +6880,8 @@ class EinstellungsFenster(ctk.CTkToplevel):
                 cfg[k] = max(0, min(3600, int(float(str(cfg.get(k, standard)).replace(",", ".")))))
             except ValueError:
                 cfg[k] = standard
-        cfg["wallpaper_modus"] = next((k for k, v in self.wp_modi.items() if v == self.wp_var.get()), "wallpaper_engine")
+        cfg["wallpaper_modus"] = next((k for k, v in self.wp_modi.items() if v == self.wp_var.get()),
+                                      "aus" if sys.platform == "darwin" else "wallpaper_engine")
         cfg["wallpaper_alle_monitore"] = bool(self.wp_alle_var.get())
         cfg["gespraechsmodus"] = bool(self.gespraech_var.get())
         cfg["zuhoer_ton"] = bool(self.zuhoerton_var.get())
@@ -8515,12 +8668,28 @@ def selbsttest():
 
     def mac_pruefen():
         import mac_test
+        import mac_update_test
 
-        assert mac_test.pruefen()
+        assert mac_test.pruefen() and mac_update_test.pruefen()
+        # Menueleiste darf Jarvis nur mit dem richtigen Schluessel steuern
+        alt = dict(HELFER)
+        try:
+            HELFER["schluessel"] = "geheim-xyz"
+            assert helfer_aktion_pruefen("was=zeigen&schluessel=geheim-xyz") == "zeigen"
+            assert helfer_aktion_pruefen("was=zeigen&schluessel=falsch") is None
+            assert helfer_aktion_pruefen("was=zeigen") is None
+            assert helfer_aktion_pruefen("was=format&schluessel=geheim-xyz") is None
+            HELFER["schluessel"] = None
+            assert helfer_aktion_pruefen("was=zeigen&schluessel=") is None
+        finally:
+            HELFER.update(alt)
         if sys.platform == "darwin":
             namen = {t["function"]["name"] for t in alle_werkzeuge()}
             assert not namen & __import__("mac").NUR_WINDOWS_WERKZEUGE and "programm_starten" in namen
             assert str(daten_ordner()).endswith("Application Support/Jarvis")
+            import AppKit  # noqa: F401  (Menueleiste und Wallpaper)
+            import Quartz  # noqa: F401
+            import WebKit  # noqa: F401
             return "macOS-Teile (Programme, Befehle, Stimmen, Papierkorb, Schluesselbund)"
         return "macOS-Teile (Logik)"
 
@@ -8775,6 +8944,11 @@ def waechter_hauptprogramm():
 
 
 if __name__ == "__main__":
+    if "--mac-helfer" in sys.argv:
+        import mac_helfer
+
+        mac_helfer.hauptprogramm(sys.argv, mac_helfer_symbol())
+        sys.exit(0)
     if "--waechter" in sys.argv:
         try:
             waechter_hauptprogramm()

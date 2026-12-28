@@ -93,22 +93,29 @@ Danach einfach **„Hey Jarvis“** sagen.
   Lokale Modelle antworten langsamer und sind etwas weniger schlau als Gemini – dafür kostenlos und privat.
 - **Mit dem Mac starten:** Systemeinstellungen → **Allgemein** → **Anmeldeobjekte** → bei „Beim Anmelden öffnen“ auf
   **+** → **Jarvis** wählen.
-- Jarvis liegt nach dem Schließen des Fensters im **Dock** und hört weiter zu. Ganz beenden: im Dock Rechtsklick →
-  **Beenden** (oder ⌘Q).
+- **Symbol in der Menüleiste:** Oben rechts neben der Uhr erscheint das Jarvis-Symbol. Darüber: Fenster anzeigen,
+  Sprechen stoppen, Einstellungen, Fehlerbericht und Beenden.
+- Jarvis liegt nach dem Schließen des Fensters im **Dock** und hört weiter zu. Ganz beenden: Menüleisten-Symbol →
+  **Jarvis beenden**, im Dock Rechtsklick → **Beenden** oder ⌘Q.
+- **Live-Wallpaper:** Einstellungen → **Desktop** → „**Jarvis-HUD als Schreibtisch-Hintergrund**“ → **Speichern**. Das
+  animierte HUD liegt dann hinter den Schreibtisch-Symbolen, auf Wunsch auf allen Monitoren. Ausschalten: dort „Aus“.
 
 ## Was auf dem Mac (noch) nicht geht
 
 - Fenster anordnen, Maus und Tastatur fremder Programme bedienen (Programme starten, Dateien, Papierkorb und
   Terminal-Befehle gehen).
-- Das HUD als Live-Wallpaper (im Browser oder OBS geht es unter `http://127.0.0.1:8765/obs`).
 - Einige Radiosender im AAC-Format – Jarvis sagt dann Bescheid, einfach einen anderen Sender nehmen.
-- Automatische Updates (siehe unten) und das Symbol oben in der Menüleiste.
 
-## Neue Version installieren
+## Updates
 
-Neue Versionen kommen als neue **Jarvis.dmg**. Jarvis beenden, dann wie bei Schritt 1 installieren und „Ersetzen“
-wählen. **Einstellungen, Gedächtnis, Listen und Profile bleiben erhalten.** Eventuell fragt macOS beim ersten Start
-erneut nach (Schritt 2) und nach dem Mikrofon (Schritt 3).
+Jarvis sucht beim Start selbst nach einer neuen Version (abschaltbar unter Einstellungen → **System**). Ist eine da,
+fragt er nach, lädt sie, prüft die Prüfsumme, ersetzt die App und startet neu. Von Hand: „**Jarvis, gibt es ein
+Update?**“ oder Einstellungen → System → **Jetzt nach Updates suchen**.
+**Einstellungen, Gedächtnis, Listen und Profile bleiben erhalten.** Nach einem Update fragt macOS eventuell noch einmal
+nach dem Mikrofon und dem Schlüsselbund – wieder **Erlauben** bzw. **Immer erlauben** klicken.
+
+Klappt das automatische Update nicht (z. B. weil Jarvis nicht im Ordner Programme liegt oder dein Benutzer dort keine
+Schreibrechte hat): neue **Jarvis.dmg** wie bei Schritt 1 installieren und „Ersetzen“ wählen.
 
 ## Deinstallieren
 

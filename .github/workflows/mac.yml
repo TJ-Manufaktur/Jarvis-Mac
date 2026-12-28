@@ -38,6 +38,7 @@ jobs:
         run: |
           python mac_test.py
           python lokale_ki_test.py
+          python mac_update_test.py
           python alltag_test.py
           python medien_test.py
           python boxen_test.py
@@ -55,19 +56,23 @@ jobs:
           v=$(python -c "import re;print(re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', open('assistent.py').read()).group(1))")
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
-      - name: Symbol (icns)
+      - name: Symbol (icns) und Baunummer
         run: |
           python -c "from PIL import Image; Image.open('icon.ico').save('Jarvis.icns')"
+          echo "${{ github.run_number }} ${{ github.sha }}" > mac_build.txt
+          python -c "import AppKit, WebKit, Quartz; print('pyobjc ok')"
 
       - name: Programm bauen (PyInstaller)
         run: |
           pyinstaller --noconfirm --clean --windowed --name Jarvis --icon Jarvis.icns \
             --osx-bundle-identifier de.tj-manufaktur.jarvis \
-            --add-data "wallpaper:wallpaper" --add-data "icon.ico:." --add-data "modelle:modelle" --add-data "testdaten:testdaten" \
+            --add-data "wallpaper:wallpaper" --add-data "icon.ico:." --add-data "modelle:modelle" --add-data "testdaten:testdaten" --add-data "mac_build.txt:." \
             --collect-data customtkinter --collect-all openwakeword --collect-all onnxruntime \
             --collect-all pvporcupine --collect-all edge_tts --collect-all speech_recognition \
             --hidden-import psutil --hidden-import updater --hidden-import selbstausbau --hidden-import persoenlichkeit \
             --hidden-import spotify --hidden-import spotify_test --hidden-import mac --hidden-import mac_test --hidden-import lokale_ki --hidden-import lokale_ki_test \
+            --hidden-import mac_helfer --hidden-import mac_update --hidden-import mac_update_test \
+            --hidden-import AppKit --hidden-import Foundation --hidden-import WebKit --hidden-import Quartz --hidden-import objc \
             --hidden-import keyring.backends.macOS --collect-all keyring \
             --hidden-import alltag --hidden-import alltag_test --hidden-import medien --hidden-import medien_test \
             --hidden-import schnell --hidden-import audiogeraete --hidden-import spracherkennung --hidden-import ablage \
@@ -95,6 +100,7 @@ jobs:
           plutil -replace CFBundleShortVersionString -string "$v" "$plist"
           plutil -replace CFBundleVersion -string "$v" "$plist"
           plutil -replace LSMinimumSystemVersion -string "13.0" "$plist"
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking": true}' "$plist"
           codesign --force --deep --sign - dist/Jarvis.app
           codesign --verify --deep dist/Jarvis.app && echo "ad-hoc signiert"
 
@@ -117,6 +123,17 @@ jobs:
         with:
           name: Jarvis-mac-${{ steps.ver.outputs.version }}
           path: release/
+
+      - name: Release fuer automatische Updates (nur main, nur mit Secret MAC_UPDATES_TOKEN)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.MAC_UPDATES_TOKEN }}
+          ZIEL: TJ-Manufaktur/Jarvis-Mac-Updates
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::Kein MAC_UPDATES_TOKEN - automatische Updates werden nicht veroeffentlicht."; exit 0; fi
+          gh release create "mac-${{ github.run_number }}" release/Jarvis.dmg release/Jarvis.dmg.sha256 --repo "$ZIEL" \
+            --title "Jarvis ${{ steps.ver.outputs.version }} fuer Mac (Bau ${{ github.run_number }})" \
+            --notes "Automatisches Update fuer Jarvis auf dem Mac."
 
       - name: Release in Jarvis-Mac (nur main, nur neue Version)
         if: github.ref == 'refs/heads/main'

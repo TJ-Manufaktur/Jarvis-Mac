@@ -61,8 +61,16 @@ Der KI werden die Windows-only-Werkzeuge (`mac.NUR_WINDOWS_WERKZEUGE`) nicht ang
 Bau: `.github/workflows/mac.yml` → `Jarvis.app` + `Jarvis.dmg` (ad-hoc signiert, Apple-Chip, macOS 13+), Selbsttest
 der fertigen App, Release `v<Version>-mac` in diesem Projekt. Installation für Nutzer: `MAC-INSTALLATION.md`.
 
-Offen: Fenster/Maus/Tastatur/Bedienelemente (Bedienungshilfen-API), HUD als Desktop-Ebene, AAC-Radio (AVPlayer),
-Menüleisten-Symbol, Autostart-Schalter (LaunchAgent), Updates auf dem Mac, Intel-Macs.
+Teil 2: `mac_helfer.py` – eigener Prozess (`--mac-helfer`, pyobjc) mit **Menüleisten-Symbol** und **Live-Wallpaper**
+(randloses WKWebView-Fenster je Monitor auf `kCGDesktopWindowLevel`, lädt `http://127.0.0.1:<port>/hud`). Befehle aus der
+Menüleiste gehen über `/aktion?was=…&schluessel=…` (Schlüssel per Umgebungsvariable, `helfer_aktion_pruefen`).
+Einstellung `wallpaper_modus = "mac"`. **Updates:** `mac_update.py` – Baunummer in `mac_build.txt` (aus dem Bau),
+Quelle ist das öffentliche Projekt `TJ-Manufaktur/Jarvis-Mac-Updates` (nur .dmg, Release `mac-<Baunummer>`, vom Bau
+mit Secret `MAC_UPDATES_TOKEN` angelegt; Einstellung `mac_update_quelle`), Laden mit SHA-256, Update-Skript ersetzt
+die App und startet neu. Test `mac_update_test.py`.
+
+Offen: Fenster/Maus/Tastatur/Bedienelemente (Bedienungshilfen-API), AAC-Radio (AVPlayer), Autostart-Schalter
+(LaunchAgent), Intel-Macs.
 
 ## Reihenfolge
 
