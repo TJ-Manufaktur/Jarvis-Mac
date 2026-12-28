@@ -8,17 +8,17 @@ damit es **ein** Jarvis für Windows und Mac gibt (zwei Downloads aus einem Rele
 
 - **Windows-Verhalten nicht verändern.** Jede Mac-Anpassung wird hinter `sys.platform == "darwin"` bzw. in eigenen
   Mac-Modulen gebaut. Was unter Windows läuft, muss unverändert weiterlaufen (Selbsttest muss unter Windows bestehen).
-- **Plattform-Teile bündeln statt verstreuen.** Neue Mac-Funktionen in ein Paket `plattform/` legen
-  (`plattform/__init__.py` wählt, `plattform/windows.py`, `plattform/mac.py`). Der restliche Code ruft nur noch diese
-  Schicht auf. So gibt es beim Zusammenführen kaum Konflikte – besonders in `assistent.py` (rund 9.000 Zeilen).
+- **Mac-Teile bündeln statt verstreuen.** Alles Mac-Spezifische steht in `mac.py`. Im übrigen Code gibt es nur einen
+  kurzen Abzweig am Anfang der jeweiligen Funktion (`if sys.platform == "darwin": return mac.…`), der Windows-Weg darunter
+  bleibt unverändert. So gibt es beim Zusammenführen kaum Konflikte – besonders in `assistent.py` (rund 9.000 Zeilen).
 - **Neue Funktionen aus dem Windows-Projekt regelmäßig übernehmen** (dort wird parallel weiterentwickelt):
   ```
   git fetch upstream
   git merge upstream/main
   ```
   (`upstream` = `https://github.com/TJ-Manufaktur/Jarvis`; einmalig: `git remote add upstream <Adresse>`)
-- **Nichts veröffentlichen.** Hier gibt es keinen Release-Bau und keine Zugangscodes. Der Windows-Ablauf
-  `release.yml` startet nur von Hand und soll hier nicht benutzt werden.
+- **Nichts an Jarvis-Updates schicken.** Die Mac-Releases landen nur in diesem Projekt (`v<Version>-mac`). Der
+  Windows-Ablauf `release.yml` startet hier nur von Hand und soll nicht benutzt werden.
 - Alle Regeln aus `CLAUDE.md` gelten weiter (Sicherheit, keine Geheimnisse an die KI, Persönliches nie ins Repo).
 
 ## Was schon plattformunabhängig ist
@@ -47,6 +47,21 @@ Kochmodus, Ablage, Teilen, Sichern, Datenschutz, schnelle Antworten. Oberfläche
 | Bau & Verteilung | PyInstaller `.exe`, `installer/` | PyInstaller/py2app `.app`, `.dmg`, **Signieren + Notarisieren** (Apple Developer Program, 99 $/Jahr), sonst blockiert Gatekeeper und Rechte-Abfragen kommen nach jedem Update neu | mittel, Kosten |
 | Rechte | – | Mikrofon, Bedienungshilfen, Bildschirmaufnahme, ggf. Automation: Abfrage in der Ersteinrichtung erklären | mittel |
 
+## Stand (Teil 1 erledigt)
+
+Erledigt in `mac.py` und den Abzweigen: Speicherort `~/Library/Application Support/Jarvis`, Programme starten/suchen
+(`.app` in den Programme-Ordnern, `open -a`), Dateien/Webseiten öffnen, Lautstärke (osascript), Sperren/Ruhezustand/
+Herunterfahren (pmset/System Events, mit „Abbrechen“), Terminal-Befehle (zsh, Sperrliste), Papierkorb (Finder, sonst
+`~/.Trash`), Töne und Ersatzstimme (afplay/say), **macOS-Stimmen** in der Stimmauswahl (`mac:<Name>`, `say` als WAV durch
+denselben Sprachstrom, auch für die Boxen), Passwörter im **Schlüsselbund** (`keyring`, statt DPAPI), Skills nach
+Application Support, kein Zugangscode/kein GitHub-Token, Fenster schließen = ins Dock, Cmd+Q beendet sauber.
+Der KI werden die Windows-only-Werkzeuge (`mac.NUR_WINDOWS_WERKZEUGE`) nicht angeboten.
+Bau: `.github/workflows/mac.yml` → `Jarvis.app` + `Jarvis.dmg` (ad-hoc signiert, Apple-Chip, macOS 13+), Selbsttest
+der fertigen App, Release `v<Version>-mac` in diesem Projekt. Installation für Nutzer: `MAC-INSTALLATION.md`.
+
+Offen: Fenster/Maus/Tastatur/Bedienelemente (Bedienungshilfen-API), HUD als Desktop-Ebene, AAC-Radio (AVPlayer),
+Menüleisten-Symbol, Autostart-Schalter (LaunchAgent), Updates auf dem Mac, Intel-Macs.
+
 ## Reihenfolge
 
 1. **Plattform-Schicht** anlegen und die leichten Punkte umziehen (Speicherort, Öffnen, Töne, Lautstärke, Systemstatus).
@@ -57,8 +72,8 @@ Kochmodus, Ablage, Teilen, Sichern, Datenschutz, schnelle Antworten. Oberfläche
 
 ## Testen
 
-- `Mac-Test` (GitHub Actions, `macos-latest`) führt bei jedem Push die Tests ohne Internet aus
-  (`alltag_test`, `medien_test`, `boxen_test`, `extras_test`, `stimme_test`). Neue Mac-Teile bekommen eigene Tests dort.
+- Ablauf `Mac` (GitHub Actions, `macos-latest`) führt bei jedem Push `mac_test.py`, die Tests ohne Internet und den
+  Selbsttest aus und baut die App. Neue Mac-Teile bekommen Tests in `mac_test.py`.
 - Mikrofon, Rechte-Abfragen, Stimme und Bedienung müssen auf einem echten Mac geprüft werden.
 - `selbsttest()` (in `assistent.py`) soll am Ende auch auf dem Mac „BESTANDEN“ ergeben; Windows-only-Prüfungen
   dort per `sys.platform` überspringen.

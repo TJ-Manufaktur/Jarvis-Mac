@@ -3360,6 +3360,12 @@ class App(ctk.CTk):
         self.after(3000, self.stream_chat.neu_starten)
         self.tray = tray_starten(self)
         self.protocol("WM_DELETE_WINDOW", self.schliessen_geklickt)
+        if sys.platform == "darwin":
+            try:
+                self.createcommand("tk::mac::Quit", self.beenden)                    # Cmd+Q und Dock > Beenden
+                self.createcommand("tk::mac::ReopenApplication", self.fenster_zeigen)  # Klick aufs Dock-Symbol
+            except Exception:
+                pass
         hud_setzen(zustand="bereit", frage="", antwort="")
         if cfg.get("im_hintergrund_starten"):
             self.after(300, self.ausblenden)
@@ -3750,6 +3756,10 @@ class App(ctk.CTk):
         self.focus_force()
 
     def schliessen_geklickt(self):
+        if sys.platform == "darwin":
+            self.iconify()           # Mac: Fenster ins Dock, Jarvis hoert weiter zu (Beenden: Cmd+Q)
+            self.status("Jarvis laeuft im Dock weiter. Ganz beenden mit Cmd+Q.")
+            return
         if self.tray and load_config().get("fuer_obs_sichtbar"):
             self.iconify()           # minimiert bleibt Jarvis fuer OBS (Anwendungsaudioaufnahme) auffindbar
             self.status("Jarvis laeuft minimiert weiter (fuer OBS sichtbar).")

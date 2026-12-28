@@ -1,0 +1,112 @@
+# Jarvis auf dem Mac installieren
+
+Jarvis ist ein persönlicher Sprachassistent. Diese Anleitung führt Schritt für Schritt durch die Installation auf einem Mac.
+
+## Was du brauchst
+
+- Einen Mac mit **Apple-Chip** (M1, M2, M3, M4 …). Macs mit Intel-Prozessor werden nicht unterstützt.
+  Prüfen: Apfel-Menü  → **Über diesen Mac** → bei „Chip“ steht „Apple M…“.
+- **macOS 13 (Ventura) oder neuer**.
+- Ein Mikrofon (eingebaut reicht) und Internet für die Ersteinrichtung.
+- Die Datei **Jarvis.dmg** (bekommst du von der Person, die dir Jarvis gibt).
+
+Jarvis ist kostenlos und braucht **keinen Zugangscode**.
+
+## 1. Installieren
+
+1. **Jarvis.dmg** doppelt anklicken. Es öffnet sich ein Fenster mit **Jarvis** und dem Ordner **Programme**.
+2. **Jarvis** mit der Maus auf **Programme** ziehen. Fertig kopiert.
+3. Das Fenster schließen und in der Seitenleiste des Finders bei „Jarvis“ auf das Auswerfen-Symbol ⏏ klicken.
+
+## 2. Das erste Öffnen (wichtig)
+
+Jarvis ist ein privates Projekt und nicht bei Apple registriert. Deshalb fragt macOS beim ersten Start nach.
+Das ist normal und nur **einmal** nötig.
+
+**macOS 15 (Sequoia) und neuer:**
+1. Im Ordner **Programme** doppelt auf **Jarvis** klicken. Es erscheint: „Jarvis“ kann nicht geöffnet werden / Apple konnte
+   nicht überprüfen … → auf **Fertig** klicken (nicht „In den Papierkorb legen“).
+2. Apfel-Menü  → **Systemeinstellungen** → **Datenschutz & Sicherheit** → ganz nach unten scrollen.
+3. Bei „Jarvis wurde blockiert …“ auf **Dennoch öffnen** klicken und mit Passwort oder Touch ID bestätigen.
+4. Im nächsten Fenster noch einmal **Öffnen** klicken.
+
+**macOS 13 und 14:**
+1. Im Ordner **Programme** mit gedrückter **ctrl-Taste** auf **Jarvis** klicken (oder Rechtsklick) → **Öffnen**.
+2. In der Meldung noch einmal **Öffnen** klicken.
+
+**Falls die Meldung „Jarvis ist beschädigt und kann nicht geöffnet werden“ kommt:**
+Das passiert manchmal, wenn die Datei über bestimmte Messenger oder Cloud-Dienste kam. Dann:
+1. **Terminal** öffnen (Programme → Dienstprogramme → Terminal).
+2. Diese Zeile hineinkopieren und Enter drücken:
+   ```
+   xattr -dr com.apple.quarantine /Applications/Jarvis.app
+   ```
+3. Jarvis normal öffnen.
+
+## 3. Berechtigungen erlauben
+
+Beim ersten Benutzen fragt macOS nach diesen Rechten – bitte jeweils **Erlauben** bzw. **OK** klicken:
+
+| Abfrage | Wofür |
+|---|---|
+| „Jarvis“ möchte auf das **Mikrofon** zugreifen | damit Jarvis „Hey Jarvis“ hört und versteht, was du sagst |
+| „Jarvis“ möchte **System Events** / den **Finder** steuern | Lautstärke ändern, Dateien in den Papierkorb legen, Mac sperren |
+| „Jarvis“ möchte auf den **Schlüsselbund** zugreifen → **Immer erlauben** | Passwörter (Kalender, Postfach) sicher speichern |
+
+Optional, nur wenn Jarvis auf den Bildschirm schauen soll („Was siehst du auf meinem Bildschirm?“):
+Systemeinstellungen → **Datenschutz & Sicherheit** → **Bildschirm- & Systemaudioaufnahme** → **Jarvis** einschalten.
+
+Hast du aus Versehen „Nicht erlauben“ geklickt: Systemeinstellungen → **Datenschutz & Sicherheit** → **Mikrofon**
+(bzw. **Automation**) → Jarvis einschalten und Jarvis neu starten.
+
+## 4. Ersteinrichtung
+
+Beim ersten Start führt dich Jarvis durch ein paar Seiten:
+
+1. **KI auswählen:** Am einfachsten und kostenlos ist **Google Gemini**. Dafür auf aistudio.google.com mit einem
+   Google-Konto anmelden, „Get API key“ → Schlüssel erstellen und in Jarvis einfügen.
+2. **Mikrofon und Lautsprecher** wählen (meist „Standard“ lassen).
+3. **Spracherkennung:** „Google“ (kein Download) oder „lokal“ (nichts verlässt den Mac – auf Apple-Chips sehr schnell,
+   empfohlen: „lokal genau“).
+4. **Wohnort** für Wetter und Feiertage.
+
+Danach einfach **„Hey Jarvis“** sagen.
+
+## 5. Tipps für den Mac
+
+- **Mac-Stimme:** Einstellungen → **Sprache** → **Stimme**. Neben den Online-Stimmen (Florian, Brian …) stehen dort alle
+  deutschen **macOS-Stimmen** – sie laufen ohne Internet. Schönere Stimmen (Premium/Erweitert) laden:
+  Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → bei **Systemstimme** auf ⓘ bzw.
+  **Stimmen verwalten** → **Deutsch** → z. B. „Anna (Premium)“ laden. Danach Jarvis neu starten.
+- **Mit dem Mac starten:** Systemeinstellungen → **Allgemein** → **Anmeldeobjekte** → bei „Beim Anmelden öffnen“ auf
+  **+** → **Jarvis** wählen.
+- Jarvis liegt nach dem Schließen des Fensters im **Dock** und hört weiter zu. Ganz beenden: im Dock Rechtsklick →
+  **Beenden** (oder ⌘Q).
+
+## Was auf dem Mac (noch) nicht geht
+
+- Fenster anordnen, Maus und Tastatur fremder Programme bedienen (Programme starten, Dateien, Papierkorb und
+  Terminal-Befehle gehen).
+- Das HUD als Live-Wallpaper (im Browser oder OBS geht es unter `http://127.0.0.1:8765/obs`).
+- Einige Radiosender im AAC-Format – Jarvis sagt dann Bescheid, einfach einen anderen Sender nehmen.
+- Automatische Updates (siehe unten) und das Symbol oben in der Menüleiste.
+
+## Neue Version installieren
+
+Neue Versionen kommen als neue **Jarvis.dmg**. Jarvis beenden, dann wie bei Schritt 1 installieren und „Ersetzen“
+wählen. **Einstellungen, Gedächtnis, Listen und Profile bleiben erhalten.** Eventuell fragt macOS beim ersten Start
+erneut nach (Schritt 2) und nach dem Mikrofon (Schritt 3).
+
+## Deinstallieren
+
+1. Jarvis beenden und **Programme → Jarvis** in den Papierkorb legen.
+2. Wer auch alle Daten löschen will: im Finder **Gehe zu → Gehe zu Ordner …** (⇧⌘G) und nacheinander öffnen und löschen:
+   - `~/Library/Application Support/Jarvis` (Einstellungen der Profile, Listen, Modelle)
+   - `~/.ki_assistent.json` und `~/.ki_assistent_gedaechtnis.json` (Einstellungen und Gedächtnis)
+
+   Gespeicherte Passwörter: Programm **Schlüsselbundverwaltung** → nach „Jarvis“ suchen → löschen.
+
+## Hilfe
+
+Etwas klappt nicht? Sag **„Melde ein Problem“** – Jarvis legt eine ZIP-Datei ohne Passwörter und persönliche Daten auf
+den Schreibtisch. Die kannst du der Person schicken, von der du Jarvis hast.

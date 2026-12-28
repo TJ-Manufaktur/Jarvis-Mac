@@ -1,8 +1,9 @@
 # Jarvis – Hinweise für Claude Code
 
-> **Dieses Projekt ist `Jarvis-Mac`:** Hier wird Jarvis für macOS umgebaut. Erst `MAC.md` lesen (Plan, Spielregeln,
-> Liste der Windows-Teile). Kurz: Windows-Verhalten nicht ändern, Mac-Teile in `plattform/` bündeln, regelmäßig
-> `git merge upstream/main` aus `TJ-Manufaktur/Jarvis` übernehmen, nichts veröffentlichen.
+> **Dieses Projekt ist `Jarvis-Mac`:** Hier wird Jarvis für macOS umgebaut. Erst `MAC.md` lesen (Plan, Stand, Spielregeln).
+> Kurz: Windows-Verhalten nicht ändern, Mac-Teile in `mac.py` (Abzweige `if sys.platform == "darwin"`), Tests in
+> `mac_test.py`, regelmäßig `git merge upstream/main` aus `TJ-Manufaktur/Jarvis` übernehmen, kein Zugangscode auf dem Mac,
+> nichts an Jarvis-Updates schicken. Bau: `.github/workflows/mac.yml`, Nutzer-Anleitung: `MAC-INSTALLATION.md`.
 
 Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache im Code und in der Oberfläche: Deutsch
 (ohne Umlaute in Bezeichnern und meist auch in UI-Texten, z. B. "ae" statt "ä").
