@@ -93,7 +93,7 @@ jobs:
           plutil -replace NSAppleEventsUsageDescription -string "Jarvis steuert damit Lautstaerke, Papierkorb und Programme auf deinen Wunsch." "$plist"
           plutil -replace CFBundleShortVersionString -string "$v" "$plist"
           plutil -replace CFBundleVersion -string "$v" "$plist"
-          plutil -replace LSMinimumSystemVersion -string "12.0" "$plist"
+          plutil -replace LSMinimumSystemVersion -string "13.0" "$plist"
           codesign --force --deep --sign - dist/Jarvis.app
           codesign --verify --deep dist/Jarvis.app && echo "ad-hoc signiert"
 
@@ -127,5 +127,5 @@ jobs:
             gh release upload "$tag" release/Jarvis.dmg release/Jarvis.dmg.sha256 --clobber
           else
             gh release create "$tag" release/Jarvis.dmg release/Jarvis.dmg.sha256 --title "Jarvis ${{ steps.ver.outputs.version }} fuer Mac" \
-              --notes "Jarvis fuer macOS (Apple-Chip, macOS 12 oder neuer). Installation: siehe MAC-INSTALLATION.md."
+              --notes "Jarvis fuer macOS (Apple-Chip, macOS 13 oder neuer). Installation: siehe MAC-INSTALLATION.md."
           fi

@@ -7925,7 +7925,9 @@ def selbsttest():
         pruefe(f"Modul {modul}", lambda m=modul: importlib.import_module(m) and None)
     for modul in ("pyaudio", "openwakeword", "pvporcupine", "psutil", "pystray", "pyttsx3", "onnxruntime", "sherpa_onnx",
                   "uiautomation"):
-        pruefe(f"Modul {modul}", lambda m=modul: importlib.import_module(m) and None, pflicht=getattr(sys, "frozen", False))
+        nur_windows = sys.platform == "darwin" and modul in ("pystray", "uiautomation", "pyttsx3")
+        pruefe(f"Modul {modul}", lambda m=modul: importlib.import_module(m) and None,
+               pflicht=getattr(sys, "frozen", False) and not nur_windows)
     pruefe("Wallpaper vorhanden", lambda: os.path.exists(ressource(os.path.join("wallpaper", "index.html"))) or (_ for _ in ()).throw(FileNotFoundError("wallpaper/index.html")))
     pruefe("Symbol vorhanden", lambda: os.path.exists(ressource("icon.ico")) or (_ for _ in ()).throw(FileNotFoundError("icon.ico")))
 
