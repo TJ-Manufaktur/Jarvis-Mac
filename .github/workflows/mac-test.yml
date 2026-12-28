@@ -1,0 +1,31 @@
+# Jarvis-Mac: prueft bei jedem Push, ob die plattformunabhaengigen Teile auf macOS laufen.
+# Waechst mit dem Umbau mit - siehe MAC.md.
+name: Mac-Test
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Pakete
+        run: |
+          brew install portaudio
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Tests ohne Internet
+        run: |
+          python alltag_test.py
+          python medien_test.py
+          python boxen_test.py
+          python extras_test.py
+          python stimme_test.py

@@ -10,9 +10,9 @@
 # Ohne das Secret: wie bisher öffentlich in diesem Projekt.
 name: Release
 
+# Jarvis-Mac: der Windows-Release-Bau laeuft hier NICHT automatisch (kein UPDATES_TOKEN, keine Releases aus diesem
+# Projekt). Veroeffentlicht wird nur aus TJ-Manufaktur/Jarvis. Der Mac-Bau kommt spaeter in einen eigenen Ablauf.
 on:
-  push:
-    branches: [main, beta]
   workflow_dispatch:
 
 permissions:
