@@ -1704,6 +1704,26 @@ MAC_BEDIENEN = ("## Den Mac bedienen\nDu laeufst auf einem Mac. Du kannst Progra
                 "danach gefragt wird. Arbeite Schritt fuer Schritt und hoer auf, wenn etwas unerwartet ist. ")
 
 
+def ollama_modell_fehlt(modell, http=requests):
+    """Verstaendliche Meldung, wenn Ollama das eingestellte Modell nicht kennt (Tippfehler oder nicht geladen)."""
+    import difflib
+
+    import lokale_ki
+
+    try:
+        vorhanden = lokale_ki.vorhandene(http)
+    except Exception:
+        vorhanden = []
+    text = f"Ollama kennt das Modell '{modell}' nicht - es ist nicht geladen oder der Name hat einen Tippfehler."
+    if vorhanden:
+        aehnlich = difflib.get_close_matches(modell, vorhanden, n=1, cutoff=0.5)
+        text += (f" Meintest du '{aehnlich[0]}'?" if aehnlich else "") + " Geladen sind: " + ", ".join(vorhanden[:8]) + "."
+        text += " Den genauen Namen in den Einstellungen unter KI > Modell eintragen."
+    else:
+        text += " Es ist noch kein Modell geladen - im Terminal 'ollama pull <name>' oder in Jarvis unter KI > Lokale KI."
+    return text
+
+
 class BoxOberflaeche:
     """Fuer Anfragen von Boxen: wie die App, aber Rueckfragen und PIN-Abfragen am PC werden abgelehnt
     (dort sitzt niemand, und eine Box soll nichts Riskantes ausloesen koennen)."""
@@ -2114,6 +2134,8 @@ class Assistent:
                     raise RuntimeError("Der KI-Anbieter antwortet nicht (Zeitlimit). Kurz warten oder in den "
                                        "Einstellungen ein schnelleres Modell bzw. einen anderen Anbieter waehlen.")
                 self.ui.status("Keine Antwort, versuche es noch einmal ...")
+        if anbieter == "ollama" and r.status_code == 404:
+            raise RuntimeError(ollama_modell_fehlt(cfg.get("model", "")))
         return self._auswerten(r)
 
     def _senden(self, adresse, cfg, nutzlast, lang=False):
