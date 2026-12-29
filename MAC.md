@@ -1,8 +1,7 @@
 # Jarvis für macOS – Umbauplan
 
 Dieses Projekt (`TJ-Manufaktur/Jarvis-Mac`) ist eine Kopie von `TJ-Manufaktur/Jarvis` (Windows) mit der vollständigen
-Versionsgeschichte. Hier entsteht die Mac-Version. Ziel ist, die Mac-Teile später wieder ins Hauptprojekt zurückzuführen,
-damit es **ein** Jarvis für Windows und Mac gibt (zwei Downloads aus einem Release: `Jarvis-Setup.exe` und `Jarvis.dmg`).
+Versionsgeschichte. Hier entsteht die Mac-Version. Windows und Mac werden **getrennt** weiterentwickelt (siehe Spielregeln).
 
 ## Spielregeln
 
@@ -11,12 +10,10 @@ damit es **ein** Jarvis für Windows und Mac gibt (zwei Downloads aus einem Rele
 - **Mac-Teile bündeln statt verstreuen.** Alles Mac-Spezifische steht in `mac.py`. Im übrigen Code gibt es nur einen
   kurzen Abzweig am Anfang der jeweiligen Funktion (`if sys.platform == "darwin": return mac.…`), der Windows-Weg darunter
   bleibt unverändert. So gibt es beim Zusammenführen kaum Konflikte – besonders in `assistent.py` (rund 9.000 Zeilen).
-- **Neue Funktionen aus dem Windows-Projekt regelmäßig übernehmen** (dort wird parallel weiterentwickelt):
-  ```
-  git fetch upstream
-  git merge upstream/main
-  ```
-  (`upstream` = `https://github.com/TJ-Manufaktur/Jarvis`; einmalig: `git remote add upstream <Adresse>`)
+- **Windows und Mac werden getrennt weiterentwickelt** (Entscheidung des Projektinhabers, Dezember 2026).
+  Kein `git merge upstream/main` und keine Übernahme aus `TJ-Manufaktur/Jarvis`, solange der Projektinhaber es nicht
+  ausdrücklich verlangt. Was nur für Windows beauftragt wird, kommt nicht hierher; was nur für den Mac beauftragt wird,
+  nicht ins Windows-Projekt. Nur bei „auf beiden“ wird es in beide Projekte eingebaut (jeweils passend).
 - **Nichts an Jarvis-Updates schicken.** Die Mac-Releases landen nur in diesem Projekt (`v<Version>-mac`). Der
   Windows-Ablauf `release.yml` startet hier nur von Hand und soll nicht benutzt werden.
 - Alle Regeln aus `CLAUDE.md` gelten weiter (Sicherheit, keine Geheimnisse an die KI, Persönliches nie ins Repo).

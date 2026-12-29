@@ -2,7 +2,7 @@
 
 > **Dieses Projekt ist `Jarvis-Mac`:** Hier wird Jarvis für macOS umgebaut. Erst `MAC.md` lesen (Plan, Stand, Spielregeln).
 > Kurz: Windows-Verhalten nicht ändern, Mac-Teile in `mac.py` (Abzweige `if sys.platform == "darwin"`), Tests in
-> `mac_test.py`, regelmäßig `git merge upstream/main` aus `TJ-Manufaktur/Jarvis` übernehmen, kein Zugangscode auf dem Mac,
+> `mac_test.py`, Windows und Mac getrennt weiterentwickeln (kein `git merge upstream/main` ohne ausdruecklichen Auftrag), kein Zugangscode auf dem Mac,
 > nichts an Jarvis-Updates schicken. Bau: `.github/workflows/mac.yml`, Nutzer-Anleitung: `MAC-INSTALLATION.md`.
 
 Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache im Code und in der Oberfläche: Deutsch
