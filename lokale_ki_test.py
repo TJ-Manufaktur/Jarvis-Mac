@@ -54,7 +54,8 @@ def _j(d):
 
 def pruefen():
     assert lokale_ki.vorschlag(8) == "qwen3.5:4b" and lokale_ki.vorschlag(16) == "gemma4:e4b"
-    assert lokale_ki.vorschlag(24) == "gemma4:12b" and lokale_ki.vorschlag(64) == "qwen3.6:35b"
+    assert lokale_ki.vorschlag(24) == "gemma4:12b" and lokale_ki.vorschlag(64) == "qwen4:35b-a3b"
+    assert lokale_ki.vorschlag(48) == "qwen3.6:35b"
     assert lokale_ki.vorschlag(32) == "gemma4:26b"
     assert all(lokale_ki.vorschlag(r) in lokale_ki.MODELLE for r in (0, 4, 8, 12, 16, 24, 32, 128))
     assert "ab 16 GB RAM" in lokale_ki.anzeige("gemma4:e4b")

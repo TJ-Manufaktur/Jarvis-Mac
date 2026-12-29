@@ -30,6 +30,8 @@ MODELLE = {
                     "info": "nur fuer Macs mit viel Speicher"},
     "qwen3.6:35b": {"name": "Qwen 3.6 35B MoE (Alibaba)", "gb": 23, "ram": 48,
                     "info": "stark beim Programmieren und trotzdem schnell (wenige Parameter aktiv)"},
+    "qwen4:35b-a3b": {"name": "Qwen 4 35B MoE (Alibaba, neuestes)", "gb": 37, "ram": 64,
+                      "info": "neuestes Qwen, braucht Ollama 0.40.21 oder neuer"},
 }
 
 
@@ -54,6 +56,8 @@ def arbeitsspeicher_gb():
 def vorschlag(ram_gb=None):
     """Das groesste Modell, das zum Arbeitsspeicher passt (Gemma bevorzugt wegen Deutsch)."""
     ram = arbeitsspeicher_gb() if ram_gb is None else ram_gb
+    if ram >= 64:
+        return "qwen4:35b-a3b"
     if ram >= 48:
         return "qwen3.6:35b"
     if ram >= 32:
