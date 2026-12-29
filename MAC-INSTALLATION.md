@@ -81,6 +81,13 @@ Danach einfach **„Hey Jarvis“** sagen.
 - **Siri-Stimme:** Siri-Stimmen gibt macOS nicht einzeln an andere Programme heraus, darum fehlen sie in der Liste. So geht
   es trotzdem: Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → **Systemstimme** auf z. B.
   „Siri-Stimme 2“ stellen und in Jarvis die Stimme **„Systemstimme von macOS“** wählen.
+- **Jarvis-Stimme lokal (Beta, Apple-Chip):** eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS über MLX), die
+  komplett auf dem Mac berechnet wird. Einstellungen → **Sprache** → **„Jarvis-Stimme lokal (Beta)“** → **Einrichten**:
+  Ein Terminal-Fenster lädt einmalig ca. 8 bis 10 GB (Python, mlx-audio, Modelle). Wer schon eine selbst entworfene
+  Vorlage hat (z. B. `jarvis_ref.wav`), wählt vorher **„Vorlage übernehmen …“** und trägt den Satz daraus ein – ohne
+  Vorlage entwirft Jarvis die Stimme beim ersten Start selbst. Danach oben bei Stimme **„Jarvis lokal“** wählen. Bis das
+  Modell geladen ist, spricht Florian. Ein selbst gestarteter Sprachserver auf Port 8008 (z. B. aus dem Ordner
+  `lokales-tts`) sollte vorher beendet werden.
 - **Lokale KI ohne Internet (Qwen, Gemma):** Statt Gemini kann Jarvis eine KI direkt auf dem Mac nutzen – deine Fragen
   verlassen ihn dann nicht. Dafür einmal das kostenlose Programm **Ollama** von ollama.com/download installieren und
   öffnen. Dann in Jarvis: Einstellungen → **KI** → **Lokale KI (Qwen, Gemma)** → Modell wählen → **Laden und verwenden**

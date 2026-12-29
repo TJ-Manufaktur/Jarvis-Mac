@@ -38,6 +38,10 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   (`aussprache`, Zeilen `geschrieben = gesprochen`). Teile laufen durch einen offenen `audiogeraete.SprachStrom`,
   Stille an den Raendern per `stille_kuerzen` gekuerzt (sonst Luecken zwischen den Saetzen). Lokale Stimmen (Kokoro, Piper, Pocket TTS) getestet und verworfen:
   klingen deutlich schlechter als Florian. `stimme_test.py`.
+- `qwen_stimme.py` + `sprachserver/qwen_server.py` – lokale Jarvis-Stimme (Beta): Qwen3-TTS, auf dem Mac per MLX
+  (mlx-audio, Terminal-Einrichtung mit uv, gepinnt per SHA-256), unter Windows per PyTorch/CUDA. Server nur auf
+  127.0.0.1:8008 (`/status`, `/speak` -> WAV). Stimme `qwen:jarvis`; nicht bereit -> diese Antwort mit Florian. Vorlage nur
+  selbst entworfene Stimmen (VoiceDesign), nie Aufnahmen echter Personen. `qwen_stimme_test.py`.
 - `kochen.py` – Kochmodus (`Kochsitzung`, lokale Befehle weiter/zurueck/Zutaten/Timer), gestartet ueber Werkzeug `kochmodus`.
 - `pakete.py` – Paketstand aus Versandmails (IMAP nur lesen, App-Passwort per DPAPI in `postfach_zugang.json`, pro Profil
   eine Liste von bis zu 6 Postfaechern, `zugaenge_laden`/`alle_lesen`; alte Einzel-Eintraege werden weiter gelesen).

@@ -154,6 +154,7 @@ STIMMEN = {
     "de-DE-KillianNeural": "Killian (Deutsch, klar)",
     "en-GB-RyanNeural": "Ryan (Britisch, Butler-Ton)",
     "en-GB-ThomasNeural": "Thomas (Britisch, sachlich)",
+    "qwen:jarvis": "Jarvis lokal (Beta, auf diesem Rechner berechnet, Einrichtung unten)",
 }
 
 def stimmen_auswahl():
@@ -678,7 +679,7 @@ def sprache_als_pcm(text, cfg, rate=22050):
                 os.remove(wav)
         except Exception as e:
             print(f"macOS-Stimme fuer die Box: {e}")
-    if str(cfg.get("stimme", "")).startswith("mac:"):
+    if str(cfg.get("stimme", "")).startswith(("mac:", "qwen:")):    # lokale Stimmen laufen nur am Rechner
         cfg = dict(cfg, stimme="de-DE-FlorianMultilingualNeural")
     pfad = os.path.join(tempfile.gettempdir(), f"jarvis_box_{int(time.time() * 1000)}_{threading.get_ident()}.mp3")
     try:
@@ -2901,8 +2902,16 @@ def _satzweise_sprechen(text, cfg, hud, zustand, marken, sm):
     eintraege = sm.woerterbuch_lesen(cfg.get("aussprache", ""))
     teile = sm.teile(text)
     warteschlange = queue.Queue(maxsize=2)
+    qwen = False
+    if str(cfg.get("stimme", "")).startswith("qwen:"):
+        import qwen_stimme
+
+        qwen = qwen_stimme.bereit()
+        if not qwen:                            # startet noch / nicht eingerichtet: diese Antwort mit Florian
+            qwen_stimme.im_hintergrund_starten()
+            cfg = dict(cfg, stimme="de-DE-FlorianMultilingualNeural")
     mac_stimme = str(cfg.get("stimme", "")).startswith("mac:")
-    edge_cfg = dict(cfg, stimme="de-DE-FlorianMultilingualNeural") if mac_stimme else cfg
+    edge_cfg = dict(cfg, stimme="de-DE-FlorianMultilingualNeural") if (mac_stimme or qwen) else cfg
 
     def erzeugen():
         try:
@@ -2910,6 +2919,10 @@ def _satzweise_sprechen(text, cfg, hud, zustand, marken, sm):
                 if SPRACH_STOPP.is_set():
                     break
                 gesprochen = sm.aussprache_anwenden(teil, eintraege)
+                if qwen:
+                    pfad, roh = __import__("qwen_stimme").teil(gesprochen)
+                    warteschlange.put(("mp3", teil, pfad, roh))
+                    continue
                 if sys.platform == "darwin" and mac_stimme:
                     try:
                         pfad, roh = __import__("mac").say_teil(gesprochen, cfg["stimme"], cfg.get("stimmtempo", "+0%"))
@@ -3376,6 +3389,10 @@ class App(ctk.CTk):
         self.lern_laeuft = threading.Lock()
         global ERSATZSTIMME_HINWEIS
         ERSATZSTIMME_HINWEIS = self.status
+        if str(load_config().get("stimme", "")).startswith("qwen:"):
+            import qwen_stimme
+
+            qwen_stimme.im_hintergrund_starten()   # Modell laden dauert - schon beim Start anfangen
         self.nach_antwort = None   # z. B. Neustart oder Update, ausgefuehrt nachdem die Antwort gesprochen wurde
         self.bind("<Escape>", lambda e: self.stoppen())
 
@@ -3962,6 +3979,12 @@ class App(ctk.CTk):
             except Exception:
                 pass
         hud_setzen(zustand="offline")
+        try:
+            import qwen_stimme
+
+            qwen_stimme.stoppen()
+        except Exception:
+            pass
         if sys.platform == "darwin":
             self.mac_helfer_beenden()
         import waechter
@@ -6042,6 +6065,7 @@ class EinstellungsFenster(ctk.CTkToplevel):
         feld("sprechpause", "Sprechpause in Sekunden, bis die Aufnahme endet (Standard 1.4, bei Abbruechen 2.0)")
         feld("stimmhoehe", "Stimmhoehe (z. B. -6Hz = etwas tiefer, +0Hz = normal)")
         feld("stimmtempo", "Sprechtempo (z. B. -5% langsamer, +10% schneller)")
+        self.qwen_bereich(rahmen, cfg)
         ctk.CTkLabel(rahmen, text="Aussprache", font=("Segoe UI", 15, "bold"), anchor="w").pack(fill="x", padx=8, pady=(16, 0))
         ctk.CTkLabel(rahmen, text="Woerter, die Jarvis falsch ausspricht - eine Zeile pro Wort: geschrieben = gesprochen "
                                   "(z. B. 1LIVE = Einslaif, WDR = We De Er).", text_color="gray", anchor="w",
@@ -7086,6 +7110,66 @@ class EinstellungsFenster(ctk.CTkToplevel):
         self.master.stream_chat.neu_starten()
         self.twitch_zeigen()
 
+    def qwen_bereich(self, rahmen, cfg):
+        """Lokale Jarvis-Stimme (Beta): Einrichten, Vorlage, Zustand."""
+        import qwen_stimme
+
+        ctk.CTkLabel(rahmen, text="Jarvis-Stimme lokal (Beta)", font=("Segoe UI", 15, "bold"), anchor="w"
+                     ).pack(fill="x", padx=8, pady=(16, 0))
+        ctk.CTkLabel(rahmen, text="Eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS), berechnet auf diesem Rechner - "
+                                  "ohne Internet. Mac: Apple-Chip (M1 oder neuer, ab 16 GB Arbeitsspeicher empfohlen). Windows: "
+                                  "NVIDIA-Grafikkarte ab ca. 8 GB. Einrichten laedt einmalig ca. 8 bis 12 GB in ein eigenes "
+                                  "Fenster. Ohne Vorlage entwirft Jarvis die Stimme beim ersten "
+                                  "Start selbst. Danach oben bei Stimme 'Jarvis lokal' waehlen. Ist sie noch nicht bereit, "
+                                  "spricht Florian.", text_color="gray", anchor="w", justify="left",
+                     wraplength=480).pack(fill="x", padx=8)
+        self.qwen_zustand = ctk.CTkLabel(rahmen, text=qwen_stimme.zustand_text(), anchor="w", justify="left",
+                                         wraplength=480)
+        self.qwen_zustand.pack(fill="x", padx=8, pady=(4, 0))
+        zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile.pack(fill="x", padx=8, pady=(6, 0))
+        ctk.CTkButton(zeile, text="Einrichten", width=110, command=self._qwen_einrichten).pack(side="left")
+        ctk.CTkButton(zeile, text="Vorlage uebernehmen ...", width=170, command=self._qwen_vorlage).pack(side="left", padx=6)
+        ctk.CTkButton(zeile, text="Zustand", width=80, command=lambda: self.qwen_zustand.configure(
+            text=qwen_stimme.zustand_text())).pack(side="left")
+        ctk.CTkLabel(rahmen, text="Vorlage: z. B. jarvis_ref.wav vom Mac. Nur selbst entworfene Stimmen (Qwen VoiceDesign) - "
+                                  "keine Aufnahmen echter Personen.", text_color="gray", anchor="w", justify="left",
+                     wraplength=480).pack(fill="x", padx=8)
+
+    def _qwen_einrichten(self):
+        import qwen_stimme
+
+        if not messagebox.askyesno(APP_NAME, "Jetzt die lokale Jarvis-Stimme einrichten?\n\nEs oeffnet sich ein Fenster, das "
+                                   "Python, Qwen3-TTS und das Sprachmodell laedt (ca. 8 bis 12 GB, kann je nach Internet "
+                                   "eine Weile dauern). Ablage: " + str(qwen_stimme.ordner()), parent=self):
+            return
+        try:
+            qwen_stimme.stoppen()
+            qwen_stimme.einrichten()
+            self.qwen_zustand.configure(text="Einrichtung laeuft im eigenen Fenster ...")
+        except Exception as e:
+            messagebox.showerror(APP_NAME, str(e), parent=self)
+
+    def _qwen_vorlage(self):
+        import qwen_stimme
+
+        pfad = filedialog.askopenfilename(parent=self, title="Stimmvorlage (WAV) waehlen", filetypes=[("WAV", "*.wav")])
+        if not pfad:
+            return
+        if not messagebox.askyesno(APP_NAME, "Ist das eine selbst entworfene Stimme (z. B. mit Qwen VoiceDesign erzeugt)?\n\n"
+                                   "Aufnahmen echter Personen (auch aus Filmen) bitte nicht verwenden.", parent=self):
+            return
+        dialog = ctk.CTkInputDialog(text="Welcher Satz wird in der Vorlage gesprochen? (genau so eintragen)",
+                                    title="Text der Vorlage")
+        text = dialog.get_input()
+        if not text:
+            return
+        try:
+            qwen_stimme.vorlage_uebernehmen(pfad, text)
+            self.qwen_zustand.configure(text="Vorlage uebernommen. " + qwen_stimme.zustand_text())
+        except Exception as e:
+            messagebox.showerror(APP_NAME, str(e), parent=self)
+
     def stimme_testen(self):
         cfg = self.werte()
         text = ("Good evening, Sir. All systems are running, and I took the liberty of not ordering more coffee."
@@ -7130,6 +7214,10 @@ class EinstellungsFenster(ctk.CTkToplevel):
             self.master.lauscher_neu_starten()
         if any(alt.get(k) != cfg.get(k) for k in ("twitch_aktiv", "twitch_client_id")):
             self.master.stream_chat.neu_starten()
+        if str(cfg.get("stimme", "")).startswith("qwen:"):
+            import qwen_stimme
+
+            qwen_stimme.im_hintergrund_starten()
         self.destroy()
 
     def destroy(self):
@@ -8275,6 +8363,58 @@ def selbsttest():
             assert (Path(ordner) / "neu" / "b.txt").exists()
 
     pruefe("PC bedienen (Logik: Koordinaten, Tasten, Befehle, Dateien)", bedienen_logik_test)
+
+    def qwen_stimme_test():
+        import audiogeraete
+        import qwen_stimme
+        import qwen_stimme_test
+        import stimme as sm
+
+        assert qwen_stimme_test.pruefen()
+        assert "qwen:jarvis" in STIMMEN and not stimme_ist_englisch("qwen:jarvis")
+        # Einbau in die Sprachausgabe: bereit -> lokale Stimme, sonst diese Antwort mit Florian (und Server starten)
+        server = qwen_stimme_test.NachgebauterServer(bereit=True)
+        gespielt, edge_stimmen, gestartet = [], [], []
+
+        class Strom:
+            def __init__(self, *a, **k):
+                pass
+
+            def schreiben(self, pcm, stopp=None):
+                gespielt.append(len(pcm))
+                return True
+
+            def schliessen(self, sofort=False):
+                pass
+
+        def edge_ersatz(text, cfg):
+            edge_stimmen.append(cfg.get("stimme"))
+            pfad = os.path.join(tempfile.gettempdir(), f"jarvis_test_{time.time_ns()}.wav")
+            with open(pfad, "wb") as f:
+                f.write(qwen_stimme_test._wav())
+            return pfad, []
+
+        alt = (audiogeraete.SprachStrom, sm.edge_teil, qwen_stimme.ADRESSE, qwen_stimme.im_hintergrund_starten,
+               globals()["ausgabe_geraet"])
+        try:
+            audiogeraete.SprachStrom, sm.edge_teil = Strom, edge_ersatz
+            qwen_stimme.ADRESSE = server.adresse
+            qwen_stimme.im_hintergrund_starten = lambda: gestartet.append(1)
+            globals()["ausgabe_geraet"] = lambda: None
+            cfg = dict(DEFAULT_CONFIG, stimme="qwen:jarvis")
+            SPRACH_STOPP.clear()
+            vorlesen("Guten Abend, Sir. Alle Systeme sind online.", cfg)
+            assert server.texte and not edge_stimmen and gespielt, (server.texte, edge_stimmen)
+            server.zustand["bereit"] = False
+            server.texte.clear()
+            vorlesen("Guten Abend, Sir.", cfg)
+            assert not server.texte and edge_stimmen == ["de-DE-FlorianMultilingualNeural"] and gestartet
+        finally:
+            (audiogeraete.SprachStrom, sm.edge_teil, qwen_stimme.ADRESSE, qwen_stimme.im_hintergrund_starten,
+             globals()["ausgabe_geraet"]) = alt
+            server.beenden()
+
+    pruefe("Lokale Jarvis-Stimme (Beta, nachgebauter Sprachserver)", qwen_stimme_test)
 
     def bedienen_windows_test():
         """Auf Windows mit Desktop: Editor oeffnen, Fenster andocken, tippen, per Bedienungshilfe lesen."""
