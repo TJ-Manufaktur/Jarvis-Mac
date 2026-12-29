@@ -38,23 +38,30 @@ def bau_aus_tag(tag):
 
 
 def pruefen(quelle, bau, http=requests):
-    """None, wenn es nichts Neues gibt. Sonst {'bau', 'name', 'notes', 'dmg', 'sha'}."""
+    """None, wenn es nichts Neues gibt. Sonst {'bau', 'name', 'notes', 'dmg', 'sha'}.
+    Nimmt den Bau mit der HOECHSTEN Nummer aus der Release-Liste - nicht 'releases/latest': GitHub sortiert 'latest'
+    nach dem Datum des Commits, und alle Mac-Baus haengen am selben Commit (dann ist 'latest' zufaellig ein alter Bau)."""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", quelle or ""):
         raise UpdateFehler("Keine gueltige Update-Quelle eingestellt.")
-    r = http.get(f"https://api.github.com/repos/{quelle}/releases/latest",
+    r = http.get(f"https://api.github.com/repos/{quelle}/releases?per_page=30",
                  headers={"Accept": "application/vnd.github+json", "User-Agent": "Jarvis-Mac"}, timeout=15)
     if r.status_code == 404:
         raise UpdateFehler("Die Update-Quelle gibt es (noch) nicht oder sie ist nicht oeffentlich.")
     if r.status_code in (403, 429):
         raise UpdateFehler("GitHub hat gerade zu viele Anfragen - spaeter noch einmal versuchen.")
     r.raise_for_status()
-    daten = r.json()
-    neu = bau_aus_tag(daten.get("tag_name"))
-    dateien = {a.get("name"): a.get("browser_download_url") for a in daten.get("assets", [])}
-    if neu <= bau or DMG not in dateien or DMG + ".sha256" not in dateien:
-        return None
-    return {"bau": neu, "name": daten.get("name") or daten.get("tag_name"), "notes": daten.get("body") or "",
-            "dmg": dateien[DMG], "sha": dateien[DMG + ".sha256"]}
+    bester = None
+    for daten in r.json() or []:
+        if daten.get("draft") or daten.get("prerelease"):
+            continue
+        neu = bau_aus_tag(daten.get("tag_name"))
+        dateien = {a.get("name"): a.get("browser_download_url") for a in daten.get("assets", [])}
+        if neu <= bau or DMG not in dateien or DMG + ".sha256" not in dateien:
+            continue
+        if bester is None or neu > bester["bau"]:
+            bester = {"bau": neu, "name": daten.get("name") or daten.get("tag_name"), "notes": daten.get("body") or "",
+                      "dmg": dateien[DMG], "sha": dateien[DMG + ".sha256"]}
+    return bester
 
 
 def laden(info, fortschritt=lambda t: None, http=requests, ordner=None):

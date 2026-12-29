@@ -158,7 +158,7 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "::notice::Kein MAC_UPDATES_TOKEN - automatische Updates werden nicht veroeffentlicht."; exit 0; fi
           gh release create "mac-${{ github.run_number }}" release/Jarvis.dmg release/Jarvis.dmg.sha256 --repo "$ZIEL" \
             --title "Jarvis ${{ steps.ver.outputs.version }} fuer Mac (Bau ${{ github.run_number }})" \
-            --notes "Automatisches Update fuer Jarvis auf dem Mac."
+            --notes "Automatisches Update fuer Jarvis auf dem Mac." --latest
 
       - name: Release in Jarvis-Mac (nur main, nur neue Version)
         if: github.ref == 'refs/heads/main'

@@ -44,13 +44,17 @@ class FalschesGitHub:
         self.sha = sha if sha is not None else hashlib.sha256(dmg).hexdigest()
 
     def get(self, url, **k):
-        if url.endswith("/releases/latest"):
+        if "/releases?" in url:
             if self.status != 200:
                 return _Antwort(self.status)
             assets = [{"name": "Jarvis.dmg", "browser_download_url": "https://x/Jarvis.dmg"},
                       {"name": "Jarvis.dmg.sha256", "browser_download_url": "https://x/Jarvis.dmg.sha256"}]
-            return _Antwort(daten={"tag_name": self.tag, "name": "Jarvis 1.17.0 fuer Mac (Bau 42)", "body": "Neu: X",
-                                   "assets": assets if self.dateien else assets[:1]})
+            assets = assets if self.dateien else assets[:1]
+            neu = {"tag_name": self.tag, "name": "Jarvis 1.17.0 fuer Mac (Bau 42)", "body": "Neu: X", "assets": assets}
+            # GitHub liefert die Liste nicht unbedingt nach Baunummer sortiert (alle Baus am selben Commit)
+            alt = {"tag_name": "mac-40", "name": "alt", "assets": assets}
+            entwurf = {"tag_name": "mac-99", "name": "Entwurf", "draft": True, "assets": assets}
+            return _Antwort(daten=[alt, neu, entwurf, {"tag_name": "v1.16.2-mac", "assets": assets}])
         if url.endswith(".sha256"):
             return _Antwort(inhalt=f"{self.sha}  Jarvis.dmg\n".encode())
         if url.endswith("Jarvis.dmg"):
@@ -64,6 +68,7 @@ def pruefen():
     info = mac_update.pruefen(q, 41, FalschesGitHub())
     assert info and info["bau"] == 42 and info["dmg"].endswith("Jarvis.dmg")
     assert mac_update.pruefen(q, 42, FalschesGitHub()) is None                 # schon aktuell
+    assert mac_update.pruefen(q, 39, FalschesGitHub())["bau"] == 42             # hoechster Bau, nicht der erste
     assert mac_update.pruefen(q, 1, FalschesGitHub(dateien=False)) is None     # Pruefsumme fehlt -> nicht anbieten
     for http, quelle in ((FalschesGitHub(status=404), q), (FalschesGitHub(), "kaputt; rm -rf x")):
         try:
