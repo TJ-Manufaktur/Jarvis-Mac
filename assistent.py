@@ -163,6 +163,8 @@ def stimmen_auswahl():
     import mac
 
     alle = dict(STIMMEN)
+    alle[mac.PRAEFIX + mac.SYSTEMSTIMME] = ("Systemstimme von macOS, z. B. Siri-Stimme 2 (einstellen unter Bedienungshilfen > "
+                                         "Gesprochene Inhalte > Systemstimme)")
     for name in mac.stimmen("de"):
         alle[mac.PRAEFIX + name] = f"{name} (macOS-Stimme, ohne Internet)"
     return alle

@@ -78,6 +78,9 @@ Danach einfach **„Hey Jarvis“** sagen.
   deutschen **macOS-Stimmen** – sie laufen ohne Internet. Schönere Stimmen (Premium/Erweitert) laden:
   Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → bei **Systemstimme** auf das Info-Symbol (i) bzw.
   **Stimmen verwalten** → **Deutsch** → z. B. „Anna (Premium)“ laden. Danach Jarvis neu starten.
+- **Siri-Stimme:** Siri-Stimmen gibt macOS nicht einzeln an andere Programme heraus, darum fehlen sie in der Liste. So geht
+  es trotzdem: Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → **Systemstimme** auf z. B.
+  „Siri-Stimme 2“ stellen und in Jarvis die Stimme **„Systemstimme von macOS“** wählen.
 - **Lokale KI ohne Internet (Qwen, Gemma):** Statt Gemini kann Jarvis eine KI direkt auf dem Mac nutzen – deine Fragen
   verlassen ihn dann nicht. Dafür einmal das kostenlose Programm **Ollama** von ollama.com/download installieren und
   öffnen. Dann in Jarvis: Einstellungen → **KI** → **Lokale KI (Qwen, Gemma)** → Modell wählen → **Laden und verwenden**

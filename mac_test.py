@@ -30,6 +30,7 @@ def pruefen():
 
     assert "{{" not in selbstausbau.ANLEITUNG
     assert ("macOS" in selbstausbau.ANLEITUNG) == (sys.platform == "darwin")
+    assert mac.SYSTEMSTIMME == "System"
     if sys.platform != "darwin":
         return True
     # ---- ab hier nur auf dem Mac
@@ -49,6 +50,9 @@ def pruefen():
         assert info.sample_rate == 24000 and info.nchannels == 1 and info.duration > 0.5, (info.sample_rate, info.duration)
     finally:
         os.remove(wav)
+    wav, _ = mac.say_teil("Systemstimme.", "mac:" + mac.SYSTEMSTIMME)   # ohne -v: die in macOS eingestellte Stimme
+    assert os.path.getsize(wav) > 1000
+    os.remove(wav)
     # Papierkorb: eine eigene Testdatei verschwindet am alten Ort
     with tempfile.TemporaryDirectory() as ordner:
         datei = Path(ordner) / "jarvis_papierkorb_test.txt"

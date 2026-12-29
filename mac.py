@@ -252,6 +252,9 @@ def stimmen(sprache="de"):
     return sorted(passend, key=rang)
 
 
+SYSTEMSTIMME = "System"  # mac:System = `say` ohne -v -> die in macOS eingestellte Systemstimme (auch Siri-Stimmen)
+
+
 def ist_mac_stimme(stimme):
     return str(stimme or "").startswith(PRAEFIX)
 
@@ -267,10 +270,12 @@ def say_teil(text, stimme, stimmtempo="+0%"):
     """Ein Satzteil mit einer macOS-Stimme -> (wav-Pfad, []) - gleiches Format wie stimme.edge_teil."""
     name = stimme[len(PRAEFIX):] if ist_mac_stimme(stimme) else stimme
     pfad = os.path.join(tempfile.gettempdir(), f"jarvis_say_{uuid.uuid4().hex}.wav")
-    r = subprocess.run(["say", "-v", name, "-r", str(tempo_aus(stimmtempo)), "--file-format=WAVE",
+    stimmwahl = [] if name == SYSTEMSTIMME else ["-v", name]   # Siri-Stimmen gibt macOS nur als Systemstimme heraus
+    r = subprocess.run(["say", *stimmwahl, "-r", str(tempo_aus(stimmtempo)), "--file-format=WAVE",
                         "--data-format=LEI16@24000", "-o", pfad, "--", text], capture_output=True, text=True, timeout=60)
     if r.returncode != 0 or not os.path.exists(pfad) or os.path.getsize(pfad) < 100:
-        raise RuntimeError(f"macOS-Stimme '{name}' geht nicht: {(r.stderr or '').strip() or r.returncode}")
+        anzeige = "Systemstimme" if name == SYSTEMSTIMME else name
+        raise RuntimeError(f"macOS-Stimme '{anzeige}' geht nicht: {(r.stderr or '').strip() or r.returncode}")
     return pfad, []
 
 
