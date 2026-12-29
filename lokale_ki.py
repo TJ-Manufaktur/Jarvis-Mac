@@ -33,7 +33,12 @@ MODELLE = {
                     "info": "stark beim Programmieren und trotzdem schnell (wenige Parameter aktiv)"},
     "qwen4:35b-a3b": {"name": "Qwen 4 35B MoE (Alibaba, neuestes)", "gb": 37, "ram": 64,
                       "info": "neuestes Qwen, braucht Ollama 0.40.21 oder neuer"},
+    "qwen3-coder:30b": {"name": "Qwen3 Coder 30B MoE (Alibaba, Programmieren)", "gb": 19, "ram": 32,
+                        "info": "stark beim Programmieren, schnell (nur 3 Mrd. Parameter aktiv) - gut als Coding-Modell"},
+    "devstral:24b": {"name": "Devstral 24B (Mistral, Programmieren)", "gb": 14, "ram": 32,
+                     "info": "fuer Programmier-Aufgaben ueber mehrere Dateien"},
 }
+CODING = ("qwen3-coder:30b", "devstral:24b", "qwen3.6:35b", "qwen3.6:27b")   # Vorschlaege fuer das Coding-Modell
 
 
 class LokalFehler(Exception):

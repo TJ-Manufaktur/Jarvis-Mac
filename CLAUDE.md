@@ -42,6 +42,9 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   (mlx-audio, Terminal-Einrichtung mit uv, gepinnt per SHA-256), unter Windows per PyTorch/CUDA. Server nur auf
   127.0.0.1:8008 (`/status`, `/speak` -> WAV). Stimme `qwen:jarvis`; nicht bereit -> diese Antwort mit Florian. Vorlage nur
   selbst entworfene Stimmen (VoiceDesign), nie Aufnahmen echter Personen. `qwen_stimme_test.py`.
+- `modellwahl.py` – Coding-Modell: Programmier-Fragen (Stichwoerter, Code, Fehlernamen; kurze Nachfragen bleiben dabei)
+  gehen an `coding_modell` (Anbieter `coding_anbieter`, nur ohne Schluessel oder wie oben), sonst das normale Modell;
+  nicht erreichbar -> normales Modell. Selbstausbau nutzt es auch. `modellwahl_test.py`.
 - `kochen.py` – Kochmodus (`Kochsitzung`, lokale Befehle weiter/zurueck/Zutaten/Timer), gestartet ueber Werkzeug `kochmodus`.
 - `pakete.py` – Paketstand aus Versandmails (IMAP nur lesen, App-Passwort per DPAPI in `postfach_zugang.json`, pro Profil
   eine Liste von bis zu 6 Postfaechern, `zugaenge_laden`/`alle_lesen`; alte Einzel-Eintraege werden weiter gelesen).

@@ -81,6 +81,9 @@ Danach einfach **„Hey Jarvis“** sagen.
 - **Siri-Stimme:** Siri-Stimmen gibt macOS nicht einzeln an andere Programme heraus, darum fehlen sie in der Liste. So geht
   es trotzdem: Systemeinstellungen → **Bedienungshilfen** → **Gesprochene Inhalte** → **Systemstimme** auf z. B.
   „Siri-Stimme 2“ stellen und in Jarvis die Stimme **„Systemstimme von macOS“** wählen.
+- **Coding-Modell:** Einstellungen → **KI** → **„Coding-Modell“**: Haken setzen, „Lokal mit Ollama“ und
+  `qwen3-coder:30b` wählen (19 GB, ab 32 GB Arbeitsspeicher), **Laden** drücken, speichern. Fragen rund ums
+  Programmieren beantwortet dann dieses Modell, alles andere das normale. Auch Skills baut Jarvis damit.
 - **Jarvis-Stimme lokal (Beta, Apple-Chip):** eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS über MLX), die
   komplett auf dem Mac berechnet wird. Einstellungen → **Sprache** → **„Jarvis-Stimme lokal (Beta)“** → **Einrichten**:
   Ein Terminal-Fenster lädt einmalig ca. 8 bis 10 GB (Python, mlx-audio, Modelle). Wer schon eine selbst entworfene

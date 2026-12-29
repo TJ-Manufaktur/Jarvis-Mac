@@ -72,7 +72,10 @@ DEFAULT_CONFIG = {
     "anbieter": "gemini",
     "api_key": "",
     "model": "gemini-3.5-flash-lite",
-    "lokal_nachdenken": False,   # Ollama-Modelle (Qwen, Gemma) vor der Antwort "nachdenken" lassen (langsamer)
+    "lokal_nachdenken": False,
+    "coding_aktiv": False,       # Coding-Modell: bei Programmier-Fragen ein eigenes Modell (modellwahl.py)
+    "coding_anbieter": "ollama", # ollama | claude_abo | chatgpt_abo | gleich (= wie oben)
+    "coding_modell": "qwen3-coder:30b",   # Ollama-Modelle (Qwen, Gemma) vor der Antwort "nachdenken" lassen (langsamer)
     "ha_url": "http://homeassistant.local:8123",
     "ha_token": "",
     "sprachausgabe": True,
@@ -2181,6 +2184,13 @@ class Assistent:
         cfg = load_config()
         if not cfg.get("api_key") and cfg.get("anbieter") not in OHNE_SCHLUESSEL:
             return "Bitte zuerst in den Einstellungen einen KI-Anbieter waehlen und den API-Schluessel eintragen."
+        import modellwahl
+
+        normal_cfg = cfg
+        cfg, coding = modellwahl.waehlen(cfg, text, getattr(self, "letzte_coding", False))
+        self.letzte_coding = coding
+        if coding:
+            self.ui.status(f"Programmier-Frage - frage das Coding-Modell ({cfg['model']}) ...")
 
         inhalt_text = text
         if anhang:
@@ -2204,7 +2214,15 @@ class Assistent:
             # Verlauf darf nicht mit einer Werkzeug-Antwort beginnen
             while len(nachrichten) > 1 and nachrichten[1]["role"] == "tool":
                 nachrichten.pop(1)
-            antwort = self.api(cfg, nachrichten, werkzeuge=self.werkzeug_liste())
+            try:
+                antwort = self.api(cfg, nachrichten, werkzeuge=self.werkzeug_liste())
+            except Exception as e:
+                if not coding:
+                    raise
+                print(f"Coding-Modell nicht erreichbar: {e}")      # z. B. nicht geladen, Ollama aus
+                self.ui.status("Coding-Modell nicht erreichbar - nehme das normale Modell.")
+                cfg, coding = normal_cfg, False
+                antwort = self.api(cfg, nachrichten, werkzeuge=self.werkzeug_liste())
             aufrufe = antwort.get("tool_calls") or []
             eintrag = {"role": "assistant", "content": antwort.get("content") or ""}
             if aufrufe:
@@ -3834,9 +3852,12 @@ class App(ctk.CTk):
             threading.Thread(target=vorlesen, args=(text, load_config()), kwargs={"hud": True}, daemon=True).start()
 
     def _ausbau_arbeiten(self, auftrag, skill_id=None):
+        import modellwahl
         import selbstausbau
 
         cfg = load_config()
+        if modellwahl.gilt(cfg):
+            cfg = modellwahl.coding_cfg(cfg)      # Skills programmieren -> Coding-Modell
 
         def ki(nachrichten):
             return self.assistent.api(cfg, nachrichten, werkzeuge=False, lang=True).get("content") or ""
@@ -6040,6 +6061,7 @@ class EinstellungsFenster(ctk.CTkToplevel):
         rahmen = seiten["KI"]
         feld("model", "Modell (wird beim Wechsel des Anbieters automatisch gesetzt)")
         self.lokale_ki_bereich(rahmen, cfg)
+        self.coding_bereich(rahmen, cfg)
         rahmen = seiten["Persoenlichkeit"]
         feld("name", "Name des Assistenten")
         ctk.CTkLabel(rahmen, text=f"Persoenliche Einstellungen (Anrede, Charakter, Wetter-Ort, ...) gelten fuer das Profil: "
@@ -6503,6 +6525,71 @@ class EinstellungsFenster(ctk.CTkToplevel):
                 melden(f"Das hat nicht geklappt: {e}")
         threading.Thread(target=arbeiten, daemon=True).start()
 
+    CODING_ANBIETER = {"ollama": "Lokal mit Ollama (kostenlos, empfohlen)", "claude_abo": "Claude ueber dein Abo",
+                       "chatgpt_abo": "ChatGPT ueber dein Abo", "gleich": "Gleicher Anbieter wie oben"}
+
+    def coding_bereich(self, rahmen, cfg):
+        """Eigenes Modell fuer Programmier-Fragen."""
+        import lokale_ki
+        import modellwahl
+
+        ctk.CTkLabel(rahmen, text="Coding-Modell", font=("Segoe UI", 15, "bold"), anchor="w").pack(fill="x", padx=8, pady=(16, 0))
+        ctk.CTkLabel(rahmen, text="Bei Fragen rund ums Programmieren (Code, Fehlermeldungen, Skripte, Skills bauen) nimmt "
+                                  "Jarvis dieses Modell, sonst das normale oben. Erkannt wird das auf dem Mac ohne KI; kurze "
+                                  "Nachfragen bleiben beim Coding-Modell. Empfohlen: Qwen3 Coder 30B ueber Ollama (19 GB, "
+                                  "ab 32 GB Arbeitsspeicher).", text_color="gray", anchor="w", justify="left",
+                     wraplength=600).pack(fill="x", padx=8)
+        self.coding_an_var = ctk.BooleanVar(value=bool(cfg.get("coding_aktiv")))
+        ctk.CTkCheckBox(rahmen, text="Fuer Programmier-Fragen ein eigenes Modell nehmen",
+                        variable=self.coding_an_var).pack(anchor="w", padx=8, pady=(6, 0))
+        zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile.pack(fill="x", padx=8, pady=(6, 0))
+        anbieter = cfg.get("coding_anbieter") if cfg.get("coding_anbieter") in self.CODING_ANBIETER else "ollama"
+        self.coding_anbieter_var = ctk.StringVar(value=self.CODING_ANBIETER[anbieter])
+        modelle = list(lokale_ki.CODING) + [m for v in modellwahl.VORSCHLAEGE.values() for m in v if m not in lokale_ki.CODING]
+        self.coding_modell_box = ctk.CTkComboBox(zeile, values=modelle, width=230)
+        self.coding_modell_box.set(str(cfg.get("coding_modell") or modellwahl.STANDARD_MODELL))
+
+        def anbieter_neu(anzeige):
+            k = next((k for k, v in self.CODING_ANBIETER.items() if v == anzeige), "ollama")
+            vorschlag = modellwahl.VORSCHLAEGE.get(k)
+            if vorschlag:
+                self.coding_modell_box.set(vorschlag[0])
+
+        ctk.CTkOptionMenu(zeile, values=list(self.CODING_ANBIETER.values()), variable=self.coding_anbieter_var,
+                          command=anbieter_neu, width=260).pack(side="left")
+        self.coding_modell_box.pack(side="left", padx=6)
+        ctk.CTkButton(zeile, text="Laden", width=70, command=self.coding_laden).pack(side="left")
+        self.coding_zustand = ctk.CTkLabel(rahmen, text="", text_color="gray", anchor="w", justify="left", wraplength=600)
+        self.coding_zustand.pack(fill="x", padx=8)
+
+    def coding_laden(self):
+        """Ollama-Modell fuer Programmier-Fragen herunterladen (falls noch nicht vorhanden)."""
+        import lokale_ki
+
+        modell = self.coding_modell_box.get().strip()
+        if self.coding_anbieter_var.get() != self.CODING_ANBIETER["ollama"]:
+            self.coding_zustand.configure(text="Laden gibt es nur fuer Ollama - bei den Abos ist das Modell schon da.")
+            return
+        if modell not in lokale_ki.MODELLE:
+            self.coding_zustand.configure(text=f"Bitte im Terminal laden: ollama pull {modell}")
+            return
+        if not lokale_ki.laeuft():
+            self.coding_zustand.configure(text="Ollama ist nicht gestartet - bitte zuerst oeffnen.")
+            return
+
+        def melden(text):
+            self.master.im_ui(lambda: self.winfo_exists() and self.coding_zustand.configure(text=text))
+
+        def arbeiten():
+            try:
+                if not lokale_ki.ist_vorhanden(modell, lokale_ki.vorhandene()):
+                    lokale_ki.laden(modell, melden)
+                melden(f"Fertig - {lokale_ki.MODELLE[modell]['name']} ist da. Haken setzen und 'Speichern' klicken.")
+            except Exception as e:
+                melden(f"Das hat nicht geklappt: {e}")
+        threading.Thread(target=arbeiten, daemon=True).start()
+
     def anbieter_gewechselt(self, anzeige):
         schluessel = self.anbieter_namen.get(anzeige, "gemini")
         modell = self.felder["model"]
@@ -6902,6 +6989,11 @@ class EinstellungsFenster(ctk.CTkToplevel):
         cfg["chatgpt_hintergrund"] = bool(self.chatgpt_hintergrund_var.get())
         if hasattr(self, "lokal_nachdenken_var"):
             cfg["lokal_nachdenken"] = bool(self.lokal_nachdenken_var.get())
+        if hasattr(self, "coding_an_var"):
+            cfg["coding_aktiv"] = bool(self.coding_an_var.get())
+            cfg["coding_anbieter"] = next((k for k, v in self.CODING_ANBIETER.items()
+                                           if v == self.coding_anbieter_var.get()), "ollama")
+            cfg["coding_modell"] = self.coding_modell_box.get().strip() or "qwen3-coder:30b"
         cfg["folgefragen"] = bool(self.folge_var.get())
         try:
             cfg["folge_sekunden"] = max(2, min(15, int(float(str(cfg.get("folge_sekunden") or 5).replace(",", ".")))))
@@ -8363,6 +8455,48 @@ def selbsttest():
             assert (Path(ordner) / "neu" / "b.txt").exists()
 
     pruefe("PC bedienen (Logik: Koordinaten, Tasten, Befehle, Dateien)", bedienen_logik_test)
+
+    def coding_modell_test():
+        import modellwahl_test
+
+        assert modellwahl_test.pruefen()
+        # Einbau: Programmier-Frage -> Coding-Modell, sonst normal; nicht erreichbar -> normales Modell
+        gefragt = []
+
+        class Ui:
+            def status(self, t):
+                pass
+
+        a = Assistent(Ui())
+
+        def api(cfg, nachrichten, werkzeuge=True, lang=False):
+            gefragt.append(cfg["model"])
+            if cfg["model"] == "kaputt":
+                raise RuntimeError("Modell fehlt")
+            return {"content": "ok"}
+
+        a.api = api
+        a.werkzeug_liste = lambda: []
+        basis = dict(DEFAULT_CONFIG, anbieter="ollama", model="gemma4:e4b", coding_aktiv=True,
+                     coding_anbieter="ollama", coding_modell="qwen3-coder:30b")
+        alt = globals()["load_config"]
+        try:
+            globals()["load_config"] = lambda: dict(basis)
+            a.frage("Warum kommt bei mir ein KeyError in Zeile 12?")
+            a.frage("und jetzt das Ganze in JavaScript?")
+            a.frage("Wie wird das Wetter morgen?")
+            assert gefragt == ["qwen3-coder:30b", "qwen3-coder:30b", "gemma4:e4b"], gefragt
+            basis["coding_modell"] = "kaputt"
+            gefragt.clear()
+            assert a.frage("Schreib mir ein Python-Skript") == "ok" and gefragt == ["kaputt", "gemma4:e4b"], gefragt
+            basis["coding_aktiv"] = False
+            gefragt.clear()
+            a.frage("Schreib mir ein Python-Skript")
+            assert gefragt == ["gemma4:e4b"]
+        finally:
+            globals()["load_config"] = alt
+
+    pruefe("Coding-Modell (Erkennung, Umschalten, Rueckfall)", coding_modell_test)
 
     def qwen_stimme_test():
         import audiogeraete
