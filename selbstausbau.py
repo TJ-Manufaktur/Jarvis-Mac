@@ -68,7 +68,7 @@ Regeln:
 - Hintergrund-Aufgaben nur als daemon-Thread und nur, wenn der Auftrag es verlangt.
 - Ergebnistexte werden vorgelesen: kurz, ohne Markdown.
 - Bezeichner deutsch ohne Umlaute.
-
+{{PLATTFORM}}
 Antworte GENAU in diesem Format und mit nichts anderem:
 ID: <skill-id, a-z 0-9 _, 3-40 Zeichen>
 TITEL: <kurzer Titel>
@@ -77,6 +77,15 @@ HINWEISE: <was der Nutzer wissen oder einstellen muss, oder 'keine'>
 ```python
 <der komplette Inhalt von skill.py>
 ```'''
+
+if sys.platform == "darwin":
+    # Jarvis laeuft hier auf einem Mac: keine Windows-Wege vorschlagen lassen
+    ANLEITUNG = ANLEITUNG.replace("Assistenten fuer Windows", "Assistenten fuer macOS").replace("{{PLATTFORM}}", (
+        "- Jarvis laeuft auf macOS: keine Windows-Befehle (PowerShell, winreg, ctypes.windll, os.startfile). Programme, "
+        "Dateien und Webseiten ueber jarvis.werkzeug('programm_starten'/'oeffnen'). Mac-Befehle (open, osascript, say, "
+        "pmset) per subprocess nur mit timeout und - wenn sie etwas veraendern - nur nach jarvis.bestaetigen(...).\n"))
+else:
+    ANLEITUNG = ANLEITUNG.replace("{{PLATTFORM}}", "")
 
 
 class AusbauFehler(Exception):

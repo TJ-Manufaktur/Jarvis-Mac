@@ -26,6 +26,10 @@ def pruefen():
     for erlaubt in ("ls -la ~/Downloads", "echo hallo", "open -a Safari"):
         assert not mac.VERBOTEN.search(erlaubt), erlaubt
     assert mac.NUR_WINDOWS_WERKZEUGE >= {"maus", "tastatur", "fenster_steuern"}
+    import selbstausbau
+
+    assert "{{" not in selbstausbau.ANLEITUNG
+    assert ("macOS" in selbstausbau.ANLEITUNG) == (sys.platform == "darwin")
     if sys.platform != "darwin":
         return True
     # ---- ab hier nur auf dem Mac
