@@ -48,6 +48,24 @@ class FalschesOllama:
                                 _j({"status": "success"})])
 
 
+class ChatOllama:
+    """Nachgebautes /api/chat: merkt sich die Anfragen, antwortet erst mit Werkzeug-Aufruf, dann mit Text."""
+
+    def __init__(self, kein_denken=False):
+        self.anfragen, self.kein_denken = [], kein_denken
+
+    def post(self, url, json=None, **k):
+        self.anfragen.append(json)
+        if self.kein_denken and "think" in json:
+            r = _Antwort(400)
+            r.text = '{"error":"model does not support thinking"}'
+            return r
+        if len(self.anfragen) == 1 or (self.kein_denken and len(self.anfragen) == 2):
+            return _Antwort(daten={"message": {"role": "assistant", "content": "", "tool_calls": [
+                {"function": {"name": "wetter", "arguments": {"ort": "Berlin"}}}]}})
+        return _Antwort(daten={"message": {"role": "assistant", "content": "Es sind 3 Grad."}})
+
+
 def _j(d):
     return json.dumps(d).encode()
 
@@ -73,6 +91,30 @@ def pruefen():
             raise AssertionError("Fehler nicht erkannt")
         except lokale_ki.LokalFehler:
             pass
+    # Gespraech ueber /api/chat
+    import json as js
+
+    o = ChatOllama()
+    werkzeug = [{"type": "function", "function": {"name": "wetter", "parameters": {"type": "object", "properties": {"ort": {}}}}}]
+    nachrichten = [{"role": "system", "content": "Du bist Jarvis."},
+                   {"role": "user", "content": [{"type": "text", "text": "Was siehst du?"},
+                                                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,QUJD"}}]}]
+    a = lokale_ki.chat("qwen4:35b-a3b", nachrichten, werkzeug, http=o, ram_gb=64)
+    erste = o.anfragen[0]
+    assert erste["think"] is False and erste["keep_alive"] == "60m" and erste["options"]["num_ctx"] == 32768
+    assert erste["messages"][1]["images"] == ["QUJD"] and erste["messages"][1]["content"] == "Was siehst du?"
+    assert a["tool_calls"][0]["function"]["name"] == "wetter"
+    assert js.loads(a["tool_calls"][0]["function"]["arguments"]) == {"ort": "Berlin"}
+    weiter = nachrichten + [a, {"role": "tool", "tool_call_id": a["tool_calls"][0]["id"], "content": "3 Grad"}]
+    b = lokale_ki.chat("qwen4:35b-a3b", weiter, werkzeug, http=o, ram_gb=64)
+    zweite = o.anfragen[1]["messages"]
+    assert zweite[2]["tool_calls"][0]["function"]["arguments"] == {"ort": "Berlin"}
+    assert zweite[3] == {"role": "tool", "content": "3 Grad", "tool_name": "wetter"}
+    assert b == {"role": "assistant", "content": "Es sind 3 Grad."}
+    assert lokale_ki.chat("x", nachrichten, None, nachdenken=True, http=ChatOllama(), ram_gb=8) is not None
+    o2 = ChatOllama(kein_denken=True)                       # Modell ohne Denk-Modus -> ohne "think" nochmal
+    assert lokale_ki.chat("gemma4:e2b", nachrichten, werkzeug, http=o2, ram_gb=8)["tool_calls"]
+    assert "think" not in o2.anfragen[1] and o2.anfragen[1]["options"]["num_ctx"] == 8192
     return True
 
 

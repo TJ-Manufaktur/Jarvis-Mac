@@ -115,3 +115,86 @@ def laden(modell, fortschritt=lambda text: None, http=requests, adresse=ADRESSE)
                 fortschritt(f"{MODELLE[modell]['name']} ist bereit.")
                 return True
     raise LokalFehler("Der Download wurde abgebrochen.")
+
+
+# ================================================================ Gespraech ueber Ollamas eigene Schnittstelle (/api/chat)
+# Gegenueber der OpenAI-kompatiblen Schnittstelle: "think": false wirkt sicher, keep_alive haelt das Modell im Speicher
+# (kein Neuladen nach 5 Minuten Pause) und num_ctx gibt genug Platz fuer Jarvis' Anweisung samt Werkzeugen.
+
+def kontext_laenge(ram_gb=None):
+    ram = arbeitsspeicher_gb() if ram_gb is None else ram_gb
+    return 32768 if ram >= 32 else 16384 if ram >= 16 else 8192
+
+
+def _nach_ollama(nachrichten):
+    """OpenAI-Nachrichten -> Ollama-Nachrichten (Bilder, Werkzeug-Aufrufe und -Ergebnisse umwandeln)."""
+    namen, ergebnis = {}, []
+    for n in nachrichten:
+        rolle, inhalt = n.get("role"), n.get("content")
+        neu = {"role": rolle}
+        if isinstance(inhalt, list):
+            texte, bilder = [], []
+            for teil in inhalt:
+                if teil.get("type") == "text":
+                    texte.append(teil.get("text", ""))
+                elif teil.get("type") == "image_url":
+                    url = (teil.get("image_url") or {}).get("url", "")
+                    if "," in url:
+                        bilder.append(url.split(",", 1)[1])
+            neu["content"] = "\n".join(texte)
+            if bilder:
+                neu["images"] = bilder
+        else:
+            neu["content"] = inhalt or ""
+        if rolle == "assistant" and n.get("tool_calls"):
+            aufrufe = []
+            for a in n["tool_calls"]:
+                f = a.get("function", {})
+                namen[a.get("id")] = f.get("name")
+                try:
+                    argumente = json.loads(f.get("arguments") or "{}")
+                except ValueError:
+                    argumente = {}
+                aufrufe.append({"function": {"name": f.get("name"), "arguments": argumente}})
+            neu["tool_calls"] = aufrufe
+        if rolle == "tool":
+            neu["tool_name"] = namen.get(n.get("tool_call_id"), n.get("name", ""))
+        ergebnis.append(neu)
+    return ergebnis
+
+
+def _von_ollama(nachricht):
+    """Ollama-Antwort -> OpenAI-Form, wie der Rest von Jarvis sie erwartet."""
+    aus = {"role": "assistant", "content": nachricht.get("content") or ""}
+    aufrufe = []
+    for i, a in enumerate(nachricht.get("tool_calls") or []):
+        f = a.get("function", {})
+        argumente = f.get("arguments")
+        aufrufe.append({"id": f"ollama_{i}", "type": "function",
+                        "function": {"name": f.get("name"),
+                                     "arguments": argumente if isinstance(argumente, str) else json.dumps(argumente or {})}})
+    if aufrufe:
+        aus["tool_calls"] = aufrufe
+    return aus
+
+
+def chat(modell, nachrichten, werkzeuge=None, nachdenken=False, http=requests, adresse=ADRESSE, zeitlimit=180,
+         ram_gb=None):
+    nutzlast = {"model": modell, "messages": _nach_ollama(nachrichten), "stream": False, "think": bool(nachdenken),
+                "keep_alive": "60m", "options": {"num_ctx": kontext_laenge(ram_gb)}}
+    if werkzeuge:
+        nutzlast["tools"] = werkzeuge
+    try:
+        r = http.post(adresse + "/api/chat", json=nutzlast, timeout=(10, zeitlimit))
+        if r.status_code == 400 and "think" in (r.text or "").lower():
+            nutzlast.pop("think")                         # Modell ohne Denk-Modus: einfach ohne fragen
+            r = http.post(adresse + "/api/chat", json=nutzlast, timeout=(10, zeitlimit))
+    except requests.exceptions.ConnectionError:
+        raise LokalFehler("Ollama ist nicht erreichbar. Bitte Ollama starten (oder unter ollama.com installieren).")
+    except requests.exceptions.Timeout:
+        raise LokalFehler("Die lokale KI hat zu lange gebraucht. Ein kleineres Modell waehlen oder kurz warten.")
+    if r.status_code == 404:
+        raise LokalFehler("MODELL_FEHLT")
+    if r.status_code != 200:
+        raise LokalFehler(f"Ollama meldet Fehler {r.status_code}: {(r.text or '')[:300]}")
+    return _von_ollama(r.json().get("message") or {})
