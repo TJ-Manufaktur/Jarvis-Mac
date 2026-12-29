@@ -24,8 +24,12 @@ MODELLE = {
                    "info": "empfohlen ab 16 GB"},
     "gemma4:12b": {"name": "Gemma 4 gross (Google)", "gb": 8, "ram": 24,
                    "info": "klueger, braucht mehr Speicher"},
+    "gemma4:26b": {"name": "Gemma 4 26B MoE (Google)", "gb": 19, "ram": 32,
+                   "info": "gross, aber schnell (nur 4 Mrd. Parameter aktiv)"},
     "qwen3.6:27b": {"name": "Qwen 3.6 sehr gross (Alibaba)", "gb": 19, "ram": 32,
                     "info": "nur fuer Macs mit viel Speicher"},
+    "qwen3.6:35b": {"name": "Qwen 3.6 35B MoE (Alibaba)", "gb": 23, "ram": 48,
+                    "info": "stark beim Programmieren und trotzdem schnell (wenige Parameter aktiv)"},
 }
 
 
@@ -50,8 +54,10 @@ def arbeitsspeicher_gb():
 def vorschlag(ram_gb=None):
     """Das groesste Modell, das zum Arbeitsspeicher passt (Gemma bevorzugt wegen Deutsch)."""
     ram = arbeitsspeicher_gb() if ram_gb is None else ram_gb
+    if ram >= 48:
+        return "qwen3.6:35b"
     if ram >= 32:
-        return "qwen3.6:27b"
+        return "gemma4:26b"
     if ram >= 24:
         return "gemma4:12b"
     if ram >= 16:

@@ -88,7 +88,8 @@ Danach einfach **„Hey Jarvis“** sagen.
   | 8 GB | Qwen 3.5 klein oder Gemma 4 klein | ca. 4–7 GB |
   | 16 GB | Gemma 4 mittel oder Qwen 3.5 mittel | ca. 8–10 GB |
   | 24 GB | Gemma 4 groß | ca. 8 GB |
-  | 32 GB und mehr | Qwen 3.6 sehr groß | ca. 19 GB |
+  | 32 GB | Gemma 4 26B MoE oder Qwen 3.6 sehr groß | ca. 19 GB |
+  | 48 GB und mehr | Qwen 3.6 35B MoE (stark beim Programmieren, trotzdem schnell) | ca. 23 GB |
 
   Lokale Modelle antworten langsamer und sind etwas weniger schlau als Gemini – dafür kostenlos und privat.
 - **Mit dem Mac starten:** Systemeinstellungen → **Allgemein** → **Anmeldeobjekte** → bei „Beim Anmelden öffnen“ auf
