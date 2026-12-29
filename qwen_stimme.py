@@ -67,7 +67,8 @@ def hat_vorlage():
 
 
 def server_quelle():
-    basis = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    basis = (getattr(sys, "_MEIPASS", None) or os.environ.get("JARVIS_ORIGINAL")      # auch im umgebauten Kern
+             or os.path.dirname(os.path.abspath(__file__)))
     return Path(basis) / "sprachserver" / "qwen_server.py"
 
 

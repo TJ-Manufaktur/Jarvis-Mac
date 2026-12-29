@@ -12,6 +12,7 @@ Deaktivierte Skills stehen in der Einstellung "skills_aus" und werden der KI nic
 import importlib.util
 import json
 import re
+import os
 import shutil
 import sys
 import threading
@@ -41,7 +42,8 @@ def skills_ordner():
         ordner = Path(os.environ["JARVIS_SKILLS_ORDNER"])
         ordner.mkdir(parents=True, exist_ok=True)
         return ordner
-    basis = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+    basis = (Path(sys.executable).parent if getattr(sys, "frozen", False)
+             else Path(os.environ.get("JARVIS_ORIGINAL") or Path(__file__).resolve().parent))
     if sys.platform == "darwin" and getattr(sys, "frozen", False):
         # nie in die App selbst schreiben (Jarvis.app/Contents/...) - sonst ist sie nach einem Update weg
         basis = Path.home() / "Library" / "Application Support" / "Jarvis"

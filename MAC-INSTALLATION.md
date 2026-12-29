@@ -84,6 +84,11 @@ Danach einfach **„Hey Jarvis“** sagen.
 - **Coding-Modell:** Einstellungen → **KI** → **„Coding-Modell“**: Haken setzen, „Lokal mit Ollama“ und
   `qwen3-coder:30b` wählen (19 GB, ab 32 GB Arbeitsspeicher), **Laden** drücken, speichern. Fragen rund ums
   Programmieren beantwortet dann dieses Modell, alles andere das normale. Auch Skills baut Jarvis damit.
+- **Kern-Umbau (eigener Quellcode):** Einstellungen → **System** → **„Jarvis darf seinen eigenen Quellcode ändern“**
+  anhaken und mit **„Quellcode einlesen (ZIP)“** die Quellcode-ZIP genau zu deinem Bau wählen – Jarvis lädt seinen
+  Quellcode nie selbst herunter, ohne Quellcode gibt es nur Skills. Danach z. B. „Bau dich so um, dass …“. Jarvis legt
+  ein Backup an, baut sich um, testet sich, startet neu und prüft sich danach (Diagnose); klappt das nicht, stellt er
+  den letzten funktionierenden Stand wieder her. Nach einem Update muss der Quellcode des neuen Baus eingelesen werden.
 - **Jarvis-Stimme lokal (Beta, Apple-Chip):** eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS über MLX), die
   komplett auf dem Mac berechnet wird. Einstellungen → **Sprache** → **„Jarvis-Stimme lokal (Beta)“** → **Einrichten**:
   Ein Terminal-Fenster lädt einmalig ca. 8 bis 10 GB (Python, mlx-audio, Modelle). Wer schon eine selbst entworfene

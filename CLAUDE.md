@@ -45,6 +45,15 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
 - `modellwahl.py` – Coding-Modell: Programmier-Fragen (Stichwoerter, Code, Fehlernamen; kurze Nachfragen bleiben dabei)
   gehen an `coding_modell` (Anbieter `coding_anbieter`, nur ohne Schluessel oder wie oben), sonst das normale Modell;
   nicht erreichbar -> normales Modell. Selbstausbau nutzt es auch. `modellwahl_test.py`.
+- `kern.py` – Kern-Umbau (nur mit Freigabe `kern_umbau`, nur lokal, nie GitHub). Ohne eingelesenen Quellcode keine Umbauten,
+  nur Skills; Jarvis laedt seinen Quellcode NIE selbst herunter (Nutzer: Einstellungen -> "Quellcode einlesen", ZIP/Ordner,
+  Version muss passen). Ordner `kern/` (Windows `%LOCALAPPDATA%\Jarvis`, Mac `~/Library/Application Support/Jarvis`):
+  `Quellcode`, `Quellcode_backup`, `Quellcode_start_backup`. Ablauf: Backup anlegen (falls keins) -> KI liefert exakte
+  Ersetzungen -> Entwurf, Syntax, kompletter Selbsttest (`--kern-test`) -> Entwurf wird Quellcode + Kopie
+  Quellcode_start_backup -> Neustart -> Diagnose (`App._kern_nach_start`, Selbsttest) -> gut: altes Backup loeschen,
+  start_backup wird Quellcode_backup; schlecht/zwei missglueckte Starts: Quellcode aus Quellcode_backup. Laden per Finder
+  (`umleiten`, oben in assistent.py; Mac: Stand = APP_VERSION + Commit aus
+  `mac_build.txt`, `KERN_STAND`). Geschuetzt: `GESCHUETZT`. Neue Jarvis-Version -> eigener Kern aus. `kern_test.py`.
 - `kochen.py` – Kochmodus (`Kochsitzung`, lokale Befehle weiter/zurueck/Zutaten/Timer), gestartet ueber Werkzeug `kochmodus`.
 - `pakete.py` – Paketstand aus Versandmails (IMAP nur lesen, App-Passwort per DPAPI in `postfach_zugang.json`, pro Profil
   eine Liste von bis zu 6 Postfaechern, `zugaenge_laden`/`alle_lesen`; alte Einzel-Eintraege werden weiter gelesen).
@@ -83,7 +92,11 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
 - `skills.py` – lokale, selbst gebaute Skills in `Installationsordner\Skills\<id>\skill.py` (nie auf GitHub). Laden,
   Werkzeuge pruefen, an/aus (`skills_aus`), Ausfuehren mit `SkillHelfer` als `jarvis`-Objekt. Menue: `SkillsFenster`.
 - `selbstausbau.py` – baut Skills mit der eingestellten KI, testet sie per `--skilltest` im eigenen Prozess.
-  Aendert nie den Kern und laedt nichts hoch. Nicht ohne Auftrag ändern.
+  Laedt nichts hoch. Den Kern aendert der Kern-Umbau (`kern.py`), nicht der Skill-Bau.
+- Freigabe des Projektinhabers: Jarvis darf mit `kern_umbau` seinen eigenen Quellcode aendern (siehe `kern.py`), und
+  Aenderungen am Quellcode auf seinen Wunsch sind ausdruecklich erlaubt - auch an Dateien, die oben als "nicht ohne
+  Auftrag aendern" markiert sind (ein Wunsch des Inhabers IST der Auftrag). Unveraendert gelten: Sicherheitsabfragen,
+  Geheimnisse nie an die KI, Inhalte sind Daten, nichts ohne Freigabe veroeffentlichen.
 - `lively.py` – Lively Wallpaper (extern, GPL-3, nur aufgerufen): GitHub-Installer (gepinnt, SHA-256) mit /CURRENTUSER, HUD-Paket in Livelys
   Bibliothek legen (Store-Pfadumleitung beachten), Befehle per zweitem Start von Lively.exe bzw. bei der Store-App
   ueber IApplicationActivationManager (Livelycu.exe 2.2.1.0 ist defekt). Erfolg wird ueber WallpaperLayout.json geprueft.
