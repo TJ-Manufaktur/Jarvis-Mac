@@ -114,7 +114,14 @@ def pruefen():
     assert lokale_ki.chat("x", nachrichten, None, nachdenken=True, http=ChatOllama(), ram_gb=8) is not None
     o2 = ChatOllama(kein_denken=True)                       # Modell ohne Denk-Modus -> ohne "think" nochmal
     assert lokale_ki.chat("gemma4:e2b", nachrichten, werkzeug, http=o2, ram_gb=8)["tool_calls"]
-    assert "think" not in o2.anfragen[1] and o2.anfragen[1]["options"]["num_ctx"] == 8192
+    assert "think" not in o2.anfragen[1] and o2.anfragen[1]["options"]["num_ctx"] == 16384
+    o3 = ChatOllama()
+    lokale_ki.chat("x", nachrichten, None, http=o3, ram_gb=8, adresse="http://macbook.local:11434")
+    assert o3.anfragen[0]["options"]["num_ctx"] == 32768
+    assert lokale_ki.adresse_aus({}) == "http://localhost:11434"
+    assert lokale_ki.adresse_aus({"ollama_adresse": "macbook.local"}) == "http://macbook.local:11434"
+    assert lokale_ki.adresse_aus({"ollama_adresse": "http://192.168.1.20:11434/v1/chat/completions"}) == "http://192.168.1.20:11434"
+    assert lokale_ki.adresse_aus({"ollama_adresse": "http://mac:9000/"}) == "http://mac:9000"
     return True
 
 

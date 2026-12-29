@@ -1,7 +1,8 @@
 """Lokale KI ueber Ollama (Qwen, Gemma): Modellauswahl passend zum Arbeitsspeicher, Download, Pruefung.
 
-Ollama ist ein eigenes, kostenloses Programm (ollama.com) und laeuft auf dem eigenen Rechner. Jarvis spricht es ueber
-http://localhost:11434 an - Fragen verlassen den Rechner dann nicht. Auf Macs mit Apple-Chip laeuft das besonders gut,
+Ollama ist ein eigenes, kostenloses Programm (ollama.com). Standard ist dieser Rechner (http://localhost:11434) - Fragen
+verlassen ihn dann nicht. Mit der Einstellung "ollama_adresse" kann Ollama auch auf einem anderen Rechner im Heimnetz laufen
+(z. B. einem Mac mit viel Speicher: http://macbook.local:11434). Auf Macs mit Apple-Chip laeuft das besonders gut,
 weil Grafik und Arbeitsspeicher gemeinsam genutzt werden.
 """
 
@@ -37,6 +38,21 @@ MODELLE = {
 
 class LokalFehler(Exception):
     pass
+
+
+def adresse_aus(cfg):
+    """Einstellung 'ollama_adresse' -> Basisadresse ohne Pfad (leer = dieser Rechner)."""
+    roh = str((cfg or {}).get("ollama_adresse") or "").strip().rstrip("/")
+    if not roh:
+        return ADRESSE
+    if "://" not in roh:
+        roh = "http://" + roh
+    if roh.count(":") == 1:                      # kein Port angegeben
+        roh += ":11434"
+    for ende in ("/v1/chat/completions", "/v1", "/api/chat", "/api"):
+        if roh.endswith(ende):
+            roh = roh[: -len(ende)]
+    return roh
 
 
 def anzeige(modell):
@@ -121,9 +137,11 @@ def laden(modell, fortschritt=lambda text: None, http=requests, adresse=ADRESSE)
 # Gegenueber der OpenAI-kompatiblen Schnittstelle: "think": false wirkt sicher, keep_alive haelt das Modell im Speicher
 # (kein Neuladen nach 5 Minuten Pause) und num_ctx gibt genug Platz fuer Jarvis' Anweisung samt Werkzeugen.
 
-def kontext_laenge(ram_gb=None):
+def kontext_laenge(ram_gb=None, entfernt=False):
+    """Jarvis' Anweisung samt Werkzeug-Liste braucht rund 9.000 Token - darunter wuerden Werkzeuge abgeschnitten.
+    entfernt=True: Ollama laeuft auf einem anderen Rechner (dessen Speicher kennen wir nicht, meist ein starker)."""
     ram = arbeitsspeicher_gb() if ram_gb is None else ram_gb
-    return 32768 if ram >= 32 else 16384 if ram >= 16 else 8192
+    return 32768 if (entfernt or ram >= 32) else 16384
 
 
 def _nach_ollama(nachrichten):
@@ -181,7 +199,8 @@ def _von_ollama(nachricht):
 def chat(modell, nachrichten, werkzeuge=None, nachdenken=False, http=requests, adresse=ADRESSE, zeitlimit=180,
          ram_gb=None):
     nutzlast = {"model": modell, "messages": _nach_ollama(nachrichten), "stream": False, "think": bool(nachdenken),
-                "keep_alive": "60m", "options": {"num_ctx": kontext_laenge(ram_gb)}}
+                "keep_alive": "60m",
+                "options": {"num_ctx": kontext_laenge(ram_gb, entfernt=not any(x in adresse for x in ("localhost", "127.0.0.1")))}}
     if werkzeuge:
         nutzlast["tools"] = werkzeuge
     try:
