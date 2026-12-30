@@ -172,6 +172,7 @@ DEFAULT_CONFIG = {
     "zuhoer_sekunden": 7,        # so lange wartet er nach seiner Antwort, ob du etwas sagst
     "zuhoer_ton": False,         # leiser Ton, wenn er weiter zuhoert
     "skills_aus": [],
+    "skills_autostart": {},      # {skill_id: werkzeug} - Skills ohne beim_start() beim Start mit diesem Werkzeug vorladen
     "wallpaper_modus": "wallpaper_engine",   # wallpaper_engine | lively (kostenlos) | aus
     "wallpaper_alle_monitore": True,            # ausgeschaltete selbst gebaute Skills (Ordnernamen in Installationsordner\\Skills)
 }
@@ -884,6 +885,18 @@ def screenshot_base64(max_breite=1600):
     puffer = io.BytesIO()
     bild.convert("RGB").save(puffer, format="JPEG", quality=80)
     return base64.b64encode(puffer.getvalue()).decode("ascii")
+
+
+def volle_freigabe_aktiv():
+    """Volle Freigabe (freigabe.py): Selbstausbau ohne Rueckfrage. Gilt nur fuer den Hauptnutzer, nie fuer Gaeste oder Boxen.
+    Jarvis darf sie nie selbst einschalten, ausschalten, loeschen oder umprogrammieren."""
+    try:
+        import freigabe
+        import stimmprofile
+
+        return freigabe.aktiv() and profile().aktiv == stimmprofile.HAUPT
+    except Exception:
+        return False
 
 
 def datei_lesen(pfad):
@@ -1651,7 +1664,9 @@ TOOLS = [
         "name": "jarvis_erweitern",
         "description": "Bringt dir (Jarvis) eine neue Faehigkeit bei: du programmierst dir einen Skill, der lokal auf diesem PC "
                        "gespeichert wird (nicht auf GitHub). Mit 'skill' aenderst du einen vorhandenen Skill. Nur nutzen, wenn "
-                       "der Nutzer ausdruecklich will, dass du etwas Neues lernst, dich erweiterst oder einen Skill aenderst. "
+                       "der Nutzer ausdruecklich will, dass du etwas Neues lernst, dich erweiterst oder einen Skill aenderst - "
+                       "ausser bei voller Freigabe (siehe Systemanweisung): dann selbststaendig, wenn dir fuer eine Aufgabe "
+                       "etwas fehlt. "
                        "Formuliere den Auftrag vollstaendig und konkret mit allen Details, die der Nutzer genannt hat.",
         "parameters": {"type": "object", "properties": {
             "auftrag": {"type": "string", "description": "Genaue Beschreibung der Faehigkeit"},
@@ -1667,7 +1682,8 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "kern_umbauen",
         "description": "Baut deinen EIGENEN Programmcode (Kern) um - nur auf diesem PC, nie auf GitHub. Nur nutzen, wenn der "
-                       "Nutzer ausdruecklich will, dass du dich im Kern/Quellcode aenderst (fuer neue Faehigkeiten ohne "
+                       "Nutzer ausdruecklich will, dass du dich im Kern/Quellcode aenderst, oder bei voller Freigabe selbststaendig, "
+                       "wenn ein Skill nicht reicht (fuer neue Faehigkeiten ohne "
                        "Kern-Aenderung lieber jarvis_erweitern). Geht nur mit vom Nutzer eingelesenem Quellcode - lade ihn "
                        "nie selbst herunter. Ablauf: Backup, Umbau, Selbsttest, Neustart, Diagnose. aktion 'umbauen' (mit genauem auftrag), 'status' oder "
                        "'zuruecksetzen' (alle eigenen Kern-Aenderungen abschalten, Original laeuft wieder).",
@@ -1865,6 +1881,7 @@ class Assistent:
                if cfg.get("kern_umbau") else
                "Deinen eigenen Quellcode (Kern) aendern kannst du erst, wenn der Nutzer es in den Einstellungen freigibt "
                "(System, 'Jarvis darf seinen eigenen Quellcode aendern'). ") +
+            (__import__("freigabe").systemregeln() if not self.nur_haus and volle_freigabe_aktiv() else "") +
             "Nutze die Werkzeuge, wenn sie helfen. Schreibe Dateien nur auf ausdruecklichen Wunsch. "
             "Speichere mit 'merken' (mit passender Kategorie), wenn der Nutzer etwas gemerkt haben will oder im Kennenlern-Modus "
             "etwas ueber sich erzaehlt. Nutze dein Wissen ueber den Nutzer natuerlich, ohne es aufzuzaehlen.\n"
@@ -1896,6 +1913,11 @@ class Assistent:
         if name == "ordner_auflisten":
             return ordner_auflisten(args.get("pfad", ""))
         if name == "datei_schreiben":
+            import freigabe
+
+            grund = freigabe.pfad_pruefen(args.get("pfad", ""), str(Path(args.get("pfad", "")).expanduser()))
+            if grund:
+                return grund
             pfad = Path(args.get("pfad", "")).expanduser()
             inhalt = args.get("inhalt", "")
             frage = f"Datei schreiben?\n\n{pfad}\n({len(inhalt)} Zeichen)" + ("\n\nACHTUNG: Datei existiert und wird ueberschrieben." if pfad.exists() else "")
@@ -1999,7 +2021,13 @@ class Assistent:
         """PC bedienen wie der Nutzer (ohne Adminrechte). Riskantes nur nach Bestaetigung."""
         import bedienen as b
 
+        import freigabe
+
         try:
+            if name in ("tastatur", "bedienelemente"):            # Maus: Pruefung am Zielpunkt in bedienen.maus
+                if freigabe.eigenes_fenster():
+                    return ("Fenster von Jarvis selbst bediene ich nicht per Maus oder Tastatur (Schutz der Einstellungen). "
+                            "Sag dem Nutzer, dass er das selbst machen muss.")
             if name == "maus":
                 return b.maus(args.get("aktion", "klicken"), args.get("x"), args.get("y"), args.get("bis_x"), args.get("bis_y"),
                               args.get("menge"))
@@ -2026,6 +2054,9 @@ class Assistent:
                 befehl = (args.get("befehl") or "").strip()
                 if not befehl:
                     return "Kein Befehl angegeben."
+                grund = freigabe.pfad_pruefen(befehl, args.get("ordner"))
+                if grund:
+                    return grund
                 if not cfg.get("befehle_ohne_rueckfrage") and not self.ui.bestaetigen(
                         f"Jarvis moechte diesen {'Terminal' if sys.platform == 'darwin' else 'PowerShell'}-Befehl ausfuehren"
                         f"{' (' + args['zweck'] + ')' if args.get('zweck') else ''}:\n\n{befehl[:1500]}\n\nAusfuehren?"):
@@ -2033,6 +2064,9 @@ class Assistent:
                 return b.befehl_ausfuehren(befehl, args.get("ordner"))
             if name == "dateien_verwalten":
                 aktion, pfad, ziel = args.get("aktion", "info"), args.get("pfad", ""), args.get("ziel")
+                grund = freigabe.pfad_pruefen(pfad, ziel, str(Path(pfad).expanduser()))
+                if grund and aktion != "info":
+                    return grund
                 if aktion == "loeschen" and not self.ui.bestaetigen(f"In den Papierkorb verschieben?\n\n{Path(pfad).expanduser()}"):
                     return "Der Nutzer hat das Loeschen abgelehnt."
                 if b.ziel_existiert(aktion, pfad, ziel) and not self.ui.bestaetigen(
@@ -3450,6 +3484,7 @@ class App(ctk.CTk):
         self.nachfrage_laeuft = False   # hoert gerade ohne "Hey Jarvis" weiter zu
         self.ausbau_laeuft = False
         skills_laden()   # selbst gebaute Skills aus Installationsordner\Skills
+        self.after(5000, self._skills_vorladen)   # eingeschaltete Skills starten, ohne dass man sie per Befehl anwirft
         self.after(3000, self._lively_beim_start)
         self.lern_zaehler = 0
         self.lern_laeuft = threading.Lock()
@@ -3465,6 +3500,8 @@ class App(ctk.CTk):
                 self.after(45000, self._kern_nach_start)   # 45 s stabil -> Start zaehlt, ggf. Diagnose des Umbaus
         except Exception:
             traceback.print_exc()
+        self.letzte_aktivitaet, self.leerlauf_zuletzt = time.time(), 0.0
+        self.after(60000, self._leerlauf_pruefen)
         if str(load_config().get("stimme", "")).startswith("qwen:"):
             import qwen_stimme
 
@@ -3886,7 +3923,8 @@ class App(ctk.CTk):
             kern.original(KERN_STAND)
             self.im_ui(lambda: self.after(4000, self.neustarten))
             return "Alle eigenen Kern-Aenderungen sind abgeschaltet. Sag dem Nutzer, dass du gleich mit dem Original neu startest."
-        if not cfg.get("kern_umbau"):
+        voll = volle_freigabe_aktiv()
+        if not cfg.get("kern_umbau") and not voll:
             return ("Kern-Umbau ist nicht freigegeben. Sag dem Nutzer: Einstellungen, Reiter System, 'Jarvis darf seinen "
                     "eigenen Quellcode aendern' einschalten.")
         if not kern.quellcode_vorhanden(KERN_STAND):
@@ -3895,6 +3933,10 @@ class App(ctk.CTk):
                     "Reiter System, 'Quellcode einlesen' und die Quellcode-ZIP waehlen.")
         if kern.diagnose_offen():
             return "Die Diagnose des letzten Umbaus laeuft noch. Sag dem Nutzer, dass er kurz warten soll."
+        if voll and aktion == "umbauen":
+            grenze = self._auto_ausbau_zaehlen()
+            if grenze:
+                return grenze
         auftrag = (auftrag or "").strip()
         if len(auftrag) < 12:
             return "Der Auftrag ist zu ungenau. Frag den Nutzer, was genau sich am Programm aendern soll."
@@ -3905,7 +3947,7 @@ class App(ctk.CTk):
         return ("Der Kern-Umbau laeuft im Hintergrund (planen, aendern, kompletter Selbsttest - meist 5 bis 15 Minuten). "
                 "Sag dem Nutzer kurz, dass du dich meldest und danach neu startest; er kann dich solange normal nutzen.")
 
-    def _kern_arbeiten(self, auftrag):
+    def _kern_arbeiten(self, auftrag, leerlauf=False):
         import kern
         import modellwahl
 
@@ -3923,7 +3965,17 @@ class App(ctk.CTk):
             traceback.print_exc()
         finally:
             self.ausbau_laeuft = False
-        kern.protokoll(("OK: " if ok else "NICHT UMGEBAUT: ") + text[:600])
+        kern.protokoll(("LEERLAUF " if leerlauf else "") + ("OK: " if ok else "NICHT UMGEBAUT: ") + text[:600])
+        if leerlauf:
+            self._leerlauf_protokoll(("Kern umgebaut: " if ok else "Kern-Umbau nicht geklappt: ") + text[:300])
+            self.im_ui(lambda: self.schreiben("Jarvis", ("Im Leerlauf selbst umgebaut: " + text + " Ich starte neu und "
+                                                          "pruefe mich danach.") if ok else ("Leerlauf-Umbau verworfen: " + text)))
+            if ok:
+                self.im_ui(lambda: self.after(8000, self.neustarten))
+            self.im_ui(lambda: self.status(""))
+            return
+        if ok and volle_freigabe_aktiv() and getattr(self, "aufgabe", None) and self.aufgabe.get("text"):
+            save_json(daten_ordner() / "fortsetzen.json", {**self.aufgabe, "zeit": time.time()})   # nach dem Neustart weiter
         if ok:
             meldung = (f"Kern umgebaut: {text} Der Selbsttest ist bestanden. Ich starte jetzt mit dem neuen Kern neu und "
                        "mache danach eine Diagnose.")
@@ -3953,6 +4005,11 @@ class App(ctk.CTk):
                 ok, ausgabe = False, f"Diagnose abgebrochen: {e}"
             gut, meldung = kern.diagnose_abschliessen(ok, ausgabe)
             self.im_ui(lambda: self.schreiben("Jarvis", meldung))
+            weiter = load_json(daten_ordner() / "fortsetzen.json", None)
+            (daten_ordner() / "fortsetzen.json").unlink(missing_ok=True)
+            if gut and isinstance(weiter, dict) and time.time() - float(weiter.get("zeit", 0)) < 7200:
+                self.aufgabe = {"text": str(weiter.get("text", "")), "ausbauten": int(weiter.get("ausbauten", 1))}
+                self.fortsetzen("Dein Kern-Umbau ist fertig und die Diagnose bestanden.")
             self._ansage("Diagnose bestanden, alles laeuft." if gut else
                          "Die Diagnose ist fehlgeschlagen. Ich stelle den letzten Stand wieder her und starte neu.")
             self.im_ui(lambda: self.status(""))
@@ -3960,6 +4017,103 @@ class App(ctk.CTk):
                 self.im_ui(lambda: self.after(6000, self.neustarten))
 
         threading.Thread(target=arbeiten, daemon=True).start()
+
+    def _leerlauf_protokoll(self, text):
+        with open(daten_ordner() / "leerlauf_verlauf.txt", "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M')} {text}\n")
+
+    def _leerlauf_pruefen(self):
+        """Jede Minute: Leerlauf-Ausbau (volle Freigabe + Schalter), nur mit lokaler KI oder mit Tageslimit des Inhabers.
+        Startet erst nach freigabe.LEERLAUF_MINUTEN ohne Eingabe und hoechstens alle LEERLAUF_ABSTAND_MINUTEN."""
+        self.after(60000, self._leerlauf_pruefen)
+        try:
+            import freigabe
+            import kern
+            import modellwahl
+
+            jetzt = time.time()
+            if (not volle_freigabe_aktiv() or self.beschaeftigt or self.ausbau_laeuft or getattr(self, "spricht", False)
+                    or jetzt - self.letzte_aktivitaet < freigabe.LEERLAUF_MINUTEN * 60
+                    or jetzt - self.leerlauf_zuletzt < freigabe.LEERLAUF_ABSTAND_MINUTEN * 60 or kern.diagnose_offen()):
+                return
+            cfg = load_config()
+            if modellwahl.gilt(cfg):
+                cfg = modellwahl.coding_cfg(cfg)
+            erlaubt, _ = freigabe.leerlauf_erlaubt(cfg.get("anbieter"))
+            if not erlaubt:
+                return
+            self.leerlauf_zuletzt = jetzt
+            freigabe.leerlauf_zaehlen()
+            self.ausbau_laeuft = True
+            threading.Thread(target=self._leerlauf_arbeiten, args=(cfg,), daemon=True).start()
+        except Exception:
+            traceback.print_exc()
+
+    def _leerlauf_arbeiten(self, cfg):
+        """Die KI schlaegt genau eine Verbesserung vor (Skill oder Kern-Umbau) und Jarvis baut sie - ohne Ansage."""
+        import kern
+        import skills
+
+        try:
+            verlauf_datei = daten_ordner() / "leerlauf_verlauf.txt"
+            frueher = verlauf_datei.read_text(encoding="utf-8").splitlines()[-12:] if verlauf_datei.exists() else []
+            kern_ok = kern.quellcode_vorhanden(KERN_STAND) and not kern.diagnose_offen()
+            text = (
+                "Du bist Jarvis, ein persoenlicher KI-Assistent auf dem PC des Nutzers, und hast gerade nichts zu tun. Der "
+                "Nutzer hat dir die volle Freigabe gegeben, dich im Leerlauf selbst weiterzuentwickeln. Schlage GENAU EINE "
+                "kleine, in sich geschlossene Verbesserung vor, die ihm im Alltag wirklich hilft - am besten passend zu seinen "
+                "letzten Aufgaben. Bevorzugt ein neuer Skill (art 'skill'). "
+                + ("art 'kern' (Aenderung am eigenen Programm) nur, wenn es ohne nicht geht. " if kern_ok else
+                   "art 'kern' ist gerade nicht moeglich (kein passender Quellcode eingelesen). ")
+                + "Tabu: alles ueber diesen PC hinaus (andere Geraete, Konten, Hochladen, Veroeffentlichen, Nachrichten an "
+                "andere), Geld, Ueberwachen von Personen, Sicherheitsabfragen, die volle Freigabe und der Kern-Umbau selbst. "
+                "Nichts doppeln, was schon da ist oder unten schon versucht wurde. Faellt dir nichts wirklich Nuetzliches "
+                "ein, antworte mit art 'nichts'.\n\nVorhandene Skills: "
+                + (", ".join(sk["titel"] for sk in skills.liste()) or "keine")
+                + "\n\nLetzte Aufgaben des Nutzers:\n"
+                + ("\n".join("- " + t for t in getattr(self, "aufgaben_verlauf", [])) or "- (noch keine seit dem Start)")
+                + "\n\nFruehere Leerlauf-Ausbauten:\n" + ("\n".join(frueher) or "- keine")
+                + '\n\nAntworte nur mit JSON: {"art": "skill" | "kern" | "nichts", "auftrag": "genaue Beschreibung", '
+                  '"grund": "kurz, warum das hilft"}')
+            vorschlag = kern.json_aus(self.assistent.api(cfg, [{"role": "user", "content": text}], werkzeuge=False,
+                                                         lang=True).get("content") or "")
+        except Exception as e:
+            self.ausbau_laeuft = False
+            self._leerlauf_protokoll(f"Kein Vorschlag ({e})")
+            return
+        art, auftrag = str(vorschlag.get("art", "nichts")), str(vorschlag.get("auftrag") or "").strip()
+        self._leerlauf_protokoll(f"Vorschlag ({art}): {auftrag[:200]} - {str(vorschlag.get('grund', ''))[:150]}")
+        if art == "skill" and len(auftrag) >= 8:
+            self._ausbau_arbeiten(auftrag, None, leerlauf=True)
+        elif art == "kern" and kern_ok and len(auftrag) >= 12:
+            self._kern_arbeiten(auftrag, leerlauf=True)
+        else:
+            self.ausbau_laeuft = False
+
+    def _auto_ausbau_zaehlen(self):
+        """Volle Freigabe: hoechstens freigabe.MAX_AUTO_AUSBAUTEN selbststaendige Ausbauten pro Aufgabe. None = weiter."""
+        import freigabe
+
+        aufgabe = getattr(self, "aufgabe", None)
+        if aufgabe is None:
+            aufgabe = self.aufgabe = {"text": "", "ausbauten": 0}
+        if aufgabe["ausbauten"] >= freigabe.MAX_AUTO_AUSBAUTEN:
+            return (f"Fuer diese Aufgabe hast du dich schon {freigabe.MAX_AUTO_AUSBAUTEN}-mal selbst ausgebaut. Bau nicht "
+                    "weiter aus, sondern sag dem Nutzer, was noch fehlt und woran es haengt.")
+        aufgabe["ausbauten"] += 1
+        return None
+
+    def fortsetzen(self, hinweis):
+        """Volle Freigabe: nach dem Selbstausbau die urspruengliche Aufgabe des Nutzers automatisch weitermachen."""
+        aufgabe = getattr(self, "aufgabe", None)
+        if not aufgabe or not aufgabe.get("text") or not volle_freigabe_aktiv():
+            return
+
+        def los():
+            self._fortsetzung = True
+            self._senden_wenn_frei(f"{hinweis} Mach jetzt mit der Aufgabe des Nutzers weiter: {aufgabe['text']}")
+
+        self.im_ui(lambda: self.after(1500, los))
 
     def ausbau_starten(self, auftrag, skill=None):
         """Vom KI-Werkzeug aufgerufen (Arbeits-Thread). Baut im Hintergrund einen Skill mit der eingestellten KI."""
@@ -3977,12 +4131,21 @@ class App(ctk.CTk):
                 return f"Einen Skill '{skill}' gibt es nicht. Vorhanden: " + (", ".join(s["titel"] for s in skills.liste()) or "keine")
             skill_id = gefunden["id"]
         cfg = load_config()
-        if not self.bestaetigen(("Skill aendern" if skill_id else "Neuen Skill bauen") + f"?\n\nAuftrag:\n{auftrag[:900]}\n\n"
+        voll = volle_freigabe_aktiv()
+        if voll:
+            grenze = self._auto_ausbau_zaehlen()
+            if grenze:
+                return grenze
+        if not voll and not self.bestaetigen(("Skill aendern" if skill_id else "Neuen Skill bauen") + f"?\n\nAuftrag:\n{auftrag[:900]}\n\n"
                                 f"Die eingestellte KI ({cfg.get('anbieter')}) programmiert den Skill. Er wird nur lokal "
                                 f"gespeichert ({skills.skills_ordner()}) und erst aktiv, wenn du ihn geprueft hast."):
             return "Der Nutzer hat den Ausbau abgelehnt."
         self.ausbau_laeuft = True
         threading.Thread(target=self._ausbau_arbeiten, args=(auftrag, skill_id), daemon=True).start()
+        if voll:
+            return ("Volle Freigabe: Der Skill wird jetzt im Hintergrund gebaut und getestet und danach ohne Rueckfrage "
+                    "eingeschaltet. Anschliessend machst du die Aufgabe automatisch weiter. Sag dem Nutzer nur in einem kurzen "
+                    "Satz, was du gerade lernst, und beende dann deine Antwort.")
         return ("Der Skill wird jetzt im Hintergrund gebaut, das dauert meist ein bis drei Minuten. Sag dem Nutzer kurz, dass "
                 "du dich meldest, sobald er zum Pruefen bereitsteht, und dass er dich solange normal nutzen kann.")
 
@@ -3997,7 +4160,7 @@ class App(ctk.CTk):
         if load_config().get("sprachausgabe") and not self.beschaeftigt:
             threading.Thread(target=vorlesen, args=(text, load_config()), kwargs={"hud": True}, daemon=True).start()
 
-    def _ausbau_arbeiten(self, auftrag, skill_id=None):
+    def _ausbau_arbeiten(self, auftrag, skill_id=None, leerlauf=False):
         import modellwahl
         import selbstausbau
 
@@ -4014,6 +4177,9 @@ class App(ctk.CTk):
         except Exception as e:
             traceback.print_exc()
             self.ausbau_laeuft = False
+            if leerlauf:
+                self._leerlauf_protokoll(f"Skill-Bau fehlgeschlagen: {e}")
+                return
             self.status("Skill-Bau fehlgeschlagen.")
             self._ansage(f"{cfg.get('anrede', 'Sir')}, das Lernen hat leider nicht geklappt. Details stehen im Fenster.")
             meldung = str(e)
@@ -4024,13 +4190,21 @@ class App(ctk.CTk):
 
             self.im_ui(zeigen)
             return
+        if leerlauf and not ergebnis["test_ok"]:
+            selbstausbau.verwerfen(ergebnis)
+            self.ausbau_laeuft = False
+            self._leerlauf_protokoll(f"Skill '{ergebnis['titel']}' verworfen (Test nicht bestanden).")
+            return
+        if ergebnis["test_ok"] and volle_freigabe_aktiv():
+            self.im_ui(lambda: self.ausbau_entschieden(ergebnis, True, weiter=not leerlauf, leerlauf=leerlauf))
+            return
         self.status("Skill fertig - bitte pruefen.")
         self._ansage(f"{cfg.get('anrede', 'Sir')}, der neue Skill ist fertig: {ergebnis['titel']}. "
                      + ("Der Test war erfolgreich. " if ergebnis["test_ok"] else "Der Test ist aber fehlgeschlagen. ")
                      + "Bitte schau ihn dir an und entscheide, ob ich ihn aktivieren soll.")
         self.im_ui(lambda: AusbauDialog(self, ergebnis))
 
-    def ausbau_entschieden(self, ergebnis, aktivieren):
+    def ausbau_entschieden(self, ergebnis, aktivieren, weiter=False, leerlauf=False):
         import selbstausbau
 
         self.ausbau_laeuft = False
@@ -4045,7 +4219,18 @@ class App(ctk.CTk):
             return
         self.skill_schalten(sid, True, still=True)
         skills_laden()
+        __import__("skills").gestartet_vergessen(sid)
+        self._skills_vorladen(sid)
         self.status(f"Skill '{ergebnis['titel']}' ist aktiv.")
+        if leerlauf:
+            self._leerlauf_protokoll(f"Skill gelernt: {ergebnis['titel']}")
+            self.schreiben(load_config().get("name", "Jarvis"), f"Im Leerlauf selbst gelernt: {ergebnis['titel']}.")
+            return
+        if weiter:
+            self.schreiben(load_config().get("name", "Jarvis"), f"Selbst gelernt (volle Freigabe): {ergebnis['titel']}. "
+                           "Ich mache mit der Aufgabe weiter.")
+            self.fortsetzen(f"Du hast gerade selbst den Skill '{ergebnis['titel']}' gelernt, er ist aktiv.")
+            return
         self._ansage(f"Erledigt. Ich kann jetzt: {ergebnis['titel']}.")
 
     def skill_schalten(self, sid, an, still=False):
@@ -4061,6 +4246,44 @@ class App(ctk.CTk):
         skills.setze_aus(aus)
         if not still:
             self.status(f"Skill {sid} {'eingeschaltet' if an else 'ausgeschaltet'}.")
+        if an and not still:
+            self._skills_vorladen(sid)              # eingeschaltet -> gleich vorladen (nur einmal pro Sitzung)
+
+    def skill_autostart_setzen(self, sid, werkzeug):
+        """'Beim Start' fuer Skills ohne eigenes beim_start(): None = nicht vorladen."""
+        basis = load_json(CONFIG_PATH, {})
+        auto = dict(basis.get("skills_autostart") or {})
+        if werkzeug:
+            auto[sid] = werkzeug
+        else:
+            auto.pop(sid, None)
+        basis["skills_autostart"] = auto
+        save_json(CONFIG_PATH, basis)
+        if werkzeug:
+            self._skills_vorladen(sid)
+
+    def _skills_vorladen(self, sid=None):
+        """Eingeschaltete Skills vorladen: beim_start() des Skills oder das in 'Beim Start' gewaehlte Werkzeug.
+        Laeuft im Hintergrund; Fehler erscheinen im Fenster, legen Jarvis aber nie lahm."""
+        import skills
+
+        def arbeiten():
+            fabrik = lambda s_id, ordner: SkillHelfer(self, self.assistent, s_id, ordner)   # noqa: E731
+            autostart = load_config().get("skills_autostart") or {}
+            if sid:
+                text = skills.starten(sid, fabrik, autostart.get(sid))
+                ergebnisse = {sid: text} if text is not None else {}
+            else:
+                ergebnisse = skills.alle_starten(fabrik, autostart)
+            fehler = [f"{k}: {v}" for k, v in ergebnisse.items() if v.startswith("Start fehlgeschlagen")]
+            if ergebnisse:
+                self.im_ui(lambda: self.status(f"Skills vorgeladen: {len(ergebnisse) - len(fehler)}"
+                                              + (f", {len(fehler)} mit Fehler" if fehler else "")))
+            if fehler:
+                self.im_ui(lambda: self.schreiben(load_config().get("name", "Jarvis"),
+                                                  "Beim Vorladen der Skills gab es Fehler:\n" + "\n".join(fehler)))
+
+        threading.Thread(target=arbeiten, daemon=True).start()
 
     def skills_zeigen(self):
         fenster = getattr(self, "skills_fenster", None)
@@ -4775,6 +4998,12 @@ class App(ctk.CTk):
         anhang = self.anhang
         self.anhang = None
         self.schreiben("Du", text + (f"\n[Datei: {anhang[0]}]" if anhang else "") + ("\n[Screenshot]" if bild else ""))
+        if getattr(self, "_fortsetzung", False):
+            self._fortsetzung = False              # Fortsetzung nach dem Selbstausbau: gleiche Aufgabe, gleicher Zaehler
+        else:
+            self.aufgabe = {"text": text, "ausbauten": 0}
+            self.aufgaben_verlauf = (getattr(self, "aufgaben_verlauf", []) + [text[:300]])[-15:]
+        self.letzte_aktivitaet = time.time()
         self.beschaeftigt = True
         self.lauscher_pausieren()
         hud_setzen(zustand="denkt", frage=text, antwort="")
@@ -5485,6 +5714,7 @@ class App(ctk.CTk):
                 if self.lauscher:
                     self.lauscher.sprechend.clear()
         self.beschaeftigt = False
+        self.letzte_aktivitaet = time.time()
         if self.unterbrochen:
             self.nach_antwort = None  # "Hey Jarvis, stopp" bricht auch ein angekuendigtes Update/Neustart ab
             return  # der Lausch-Thread nimmt bereits die neue Frage auf
@@ -6026,7 +6256,9 @@ class SkillsFenster(ctk.CTkToplevel):
         ctk.CTkLabel(self, text="Selbst gelernte Skills", font=("Segoe UI", 17, "bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 0))
         ctk.CTkLabel(self, text="Diese Faehigkeiten hat Jarvis sich selbst gebaut. Sie liegen nur auf diesem PC "
                                 "(Installationsordner\\Skills) und bleiben bei Updates erhalten. Mit dem Schalter "
-                                "schaltest du einen Skill voruebergehend aus. Neue Skills: sag z. B. 'Jarvis, lerne ...'.",
+                                "schaltest du einen Skill voruebergehend aus. Eingeschaltete Skills laedt Jarvis beim Start "
+                                "vor; bei 'Beim Start ausfuehren' waehlst du, was dabei gestartet wird. Neue Skills: sag "
+                                "z. B. 'Jarvis, lerne ...'.",
                      text_color="gray", anchor="w", justify="left", wraplength=680).pack(fill="x", padx=16)
         self.liste = ctk.CTkScrollableFrame(self)
         self.liste.pack(fill="both", expand=True, padx=16, pady=10)
@@ -6048,6 +6280,7 @@ class SkillsFenster(ctk.CTkToplevel):
 
     def neu_laden(self):
         skills_laden()
+        self.app._skills_vorladen()        # neu dazugekommene Skills gleich vorladen
         self.aufbauen()
 
     def aufbauen(self):
@@ -6083,10 +6316,32 @@ class SkillsFenster(ctk.CTkToplevel):
                 if not s["aktiv"]:
                     unterzeile = "Ausgeschaltet - " + unterzeile
             ctk.CTkLabel(text, text=unterzeile, text_color=farbe, anchor="w", justify="left", wraplength=470).pack(fill="x")
+            if not s["fehler"]:
+                self._start_auswahl(text, s)
             ctk.CTkButton(zeile, text="Loeschen", width=80, fg_color="#5a1f1f", hover_color="#7a2a2a",
                           command=lambda sid=s["id"], t=s["titel"]: self.loeschen(sid, t)).pack(side="right", padx=(4, 10))
             ctk.CTkButton(zeile, text="Ordner", width=70, fg_color="#0b3a4a", hover_color="#145b73",
                           command=lambda p=s["ordner"]: self.ordner_oeffnen(p)).pack(side="right")
+
+    def _start_auswahl(self, rahmen, s):
+        """'Beim Start': Skills mit beim_start() laufen immer automatisch; bei anderen ein Werkzeug ohne Angaben waehlen."""
+        import skills
+
+        zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile.pack(fill="x", pady=(2, 0))
+        if skills.hat_beim_start(s["id"]):
+            ctk.CTkLabel(zeile, text="Beim Start: laeuft automatisch", text_color="#3aa0c8", anchor="w").pack(side="left")
+            return
+        moeglich = skills.start_werkzeuge(s["id"])
+        if not moeglich:
+            return
+        nicht = "nicht vorladen"
+        gewaehlt = (load_config().get("skills_autostart") or {}).get(s["id"])
+        var = ctk.StringVar(value=gewaehlt if gewaehlt in moeglich else nicht)
+        ctk.CTkLabel(zeile, text="Beim Start ausfuehren:", text_color="gray", anchor="w").pack(side="left")
+        ctk.CTkOptionMenu(zeile, values=[nicht] + moeglich, variable=var, width=220, height=24,
+                          command=lambda w, sid=s["id"]: self.app.skill_autostart_setzen(sid, None if w == nicht else w)
+                          ).pack(side="left", padx=6)
 
     def umschalten(self, sid, an):
         self.app.skill_schalten(sid, an)
@@ -6444,6 +6699,7 @@ class EinstellungsFenster(ctk.CTkToplevel):
 
         self.system_extras(rahmen)
         self.kern_bereich(rahmen, cfg)
+        self.volle_freigabe_bereich(rahmen)
         ctk.CTkLabel(rahmen, text="Skills", font=("Segoe UI", 15, "bold"), anchor="w").pack(fill="x", padx=8, pady=(16, 0))
         ctk.CTkButton(rahmen, text="Skills - selbst gelernte Faehigkeiten (an/aus, loeschen)",
                       command=master.skills_zeigen).pack(anchor="w", padx=8, pady=(14, 0))
@@ -7430,6 +7686,112 @@ class EinstellungsFenster(ctk.CTkToplevel):
         ctk.CTkButton(zeile2, text="Original wiederherstellen", width=180, fg_color="#5a1f1f", hover_color="#7a2a2a",
                       command=original).pack(side="left")
         ctk.CTkButton(zeile2, text="Ordner und Verlauf", width=150, command=ordner_oeffnen).pack(side="left", padx=6)
+
+    def volle_freigabe_bereich(self, rahmen):
+        """Volle Freigabe (freigabe.py): nur der Inhaber schaltet sie hier ein oder aus - Jarvis selbst nie."""
+        import freigabe
+
+        ctk.CTkLabel(rahmen, text="Volle Freigabe (Selbstausbau ohne Rueckfrage)", font=("Segoe UI", 15, "bold"),
+                     anchor="w").pack(fill="x", padx=8, pady=(16, 0))
+        ctk.CTkLabel(rahmen, text="Kann Jarvis einen Teil einer Aufgabe nicht, lernt er es selbst (Skill, notfalls Kern-Umbau), "
+                                  "testet es, schaltet es ohne Rueckfrage ein und macht die Aufgabe weiter - hoechstens "
+                                  f"{freigabe.MAX_AUTO_AUSBAUTEN} Ausbauten pro Aufgabe. Gilt nur fuer dein Profil. Bleibt immer: "
+                                  "alles lokal, Sicherheitsabfragen fuer riskante Aktionen, Backups und Diagnose beim Kern-Umbau. "
+                                  "Jarvis kann diese Einstellung nie selbst einschalten, ausschalten oder umprogrammieren.",
+                     text_color="gray", anchor="w", justify="left", wraplength=480).pack(fill="x", padx=8)
+        var = ctk.BooleanVar(value=freigabe.aktiv())
+        zustand = ctk.CTkLabel(rahmen, anchor="w", justify="left", wraplength=480)
+
+        def zeigen():
+            zustand.configure(text=(f"AN seit {freigabe.seit()}" if freigabe.aktiv() else "Aus"),
+                              text_color="#e0a030" if freigabe.aktiv() else "gray")
+
+        def umschalten():
+            if var.get():
+                eingabe = ctk.CTkInputDialog(title=APP_NAME, text=(
+                    "Volle Freigabe einschalten?\n\nJarvis baut sich dann ohne deine Rueckfrage selbst aus (Skills und Kern). "
+                    f"Zum Bestaetigen tippe: {freigabe.BESTAETIGUNG}")).get_input()
+                try:
+                    freigabe.durch_inhaber_setzen(True, eingabe or "")
+                except ValueError as e:
+                    messagebox.showwarning(APP_NAME, str(e), parent=self)
+            else:
+                freigabe.durch_inhaber_setzen(False)
+            var.set(freigabe.aktiv())
+            zeigen()
+
+        ctk.CTkCheckBox(rahmen, text="Volle Freigabe: Jarvis darf sich selbst ausbauen", variable=var,
+                        command=umschalten).pack(anchor="w", padx=8, pady=(6, 0))
+        zustand.pack(fill="x", padx=8, pady=(2, 0))
+
+        # Leerlauf-Ausbau
+        ll_an, ll_limit = freigabe.leerlauf_einstellung()
+        ll_var = ctk.BooleanVar(value=ll_an)
+        ctk.CTkLabel(rahmen, text=f"Leerlauf-Ausbau: Nach {freigabe.LEERLAUF_MINUTEN} Minuten ohne Eingabe sucht Jarvis sich selbst eine "
+                                  "Verbesserung und baut sie ein (hoechstens alle "
+                                  f"{freigabe.LEERLAUF_ABSTAND_MINUTEN} Minuten, ohne Ansage). Nur mit lokaler KI (Ollama) - oder "
+                                  "mit Tageslimit, dann auch mit Claude, ChatGPT oder Gemini. Was er getan hat, steht im "
+                                  "Leerlauf-Verlauf.", text_color="gray", anchor="w", justify="left", wraplength=480
+                     ).pack(fill="x", padx=8, pady=(10, 0))
+        zeile = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile.pack(fill="x", padx=8, pady=(4, 0))
+        ll_box = ctk.CTkCheckBox(zeile, text="Leerlauf-Ausbau", variable=ll_var)
+        ll_box.pack(side="left")
+        ctk.CTkLabel(zeile, text="Tageslimit:").pack(side="left", padx=(14, 4))
+        ll_feld = ctk.CTkEntry(zeile, width=60)
+        ll_feld.insert(0, str(ll_limit))
+        ll_feld.pack(side="left")
+        ctk.CTkLabel(zeile, text="pro Tag (0 = ohne Limit, nur lokale KI)", text_color="gray").pack(side="left", padx=4)
+        zeile2 = ctk.CTkFrame(rahmen, fg_color="transparent")
+        zeile2.pack(fill="x", padx=8, pady=(4, 0))
+        ll_zustand = ctk.CTkLabel(rahmen, anchor="w", justify="left", wraplength=480, text_color="gray")
+
+        def ll_zeigen():
+            import modellwahl
+
+            cfg2 = load_config()
+            if modellwahl.gilt(cfg2):
+                cfg2 = modellwahl.coding_cfg(cfg2)
+            ok, grund = freigabe.leerlauf_erlaubt(cfg2.get("anbieter"))
+            ll_zustand.configure(text=("Leerlauf-Ausbau bereit: " if ok else "Leerlauf-Ausbau ruht: ") + grund
+                                 + f" (heute {freigabe.leerlauf_heute()}x)")
+            zustand_ll = "normal" if freigabe.aktiv() else "disabled"
+            for w in (ll_box, ll_feld, ll_knopf):
+                w.configure(state=zustand_ll)
+
+        def ll_speichern():
+            try:
+                limit = int((ll_feld.get() or "0").strip())
+                freigabe.leerlauf_durch_inhaber_setzen(bool(ll_var.get()), limit)
+            except ValueError as e:
+                messagebox.showwarning(APP_NAME, str(e) if "Freigabe" in str(e) else "Tageslimit bitte als Zahl (0 bis 100).",
+                                       parent=self)
+            an2, limit2 = freigabe.leerlauf_einstellung()
+            ll_var.set(an2)
+            ll_feld.delete(0, "end")
+            ll_feld.insert(0, str(limit2))
+            ll_zeigen()
+
+        def verlauf_oeffnen():
+            datei = daten_ordner() / "leerlauf_verlauf.txt"
+            if not datei.exists():
+                datei.write_text("", encoding="utf-8")
+            try:
+                os.startfile(str(datei)) if sys.platform == "win32" else __import__("subprocess").Popen(["open", str(datei)])
+            except Exception as e:
+                messagebox.showerror(APP_NAME, str(e), parent=self)
+
+        ll_knopf = ctk.CTkButton(zeile2, text="Leerlauf uebernehmen", width=160, command=ll_speichern)
+        ll_knopf.pack(side="left")
+        ctk.CTkButton(zeile2, text="Leerlauf-Verlauf", width=130, command=verlauf_oeffnen).pack(side="left", padx=6)
+        ll_zustand.pack(fill="x", padx=8, pady=(2, 0))
+        alt_zeigen = zeigen
+
+        def zeigen():
+            alt_zeigen()
+            ll_zeigen()
+
+        zeigen()
 
     def qwen_bereich(self, rahmen, cfg):
         """Lokale Jarvis-Stimme (Beta): Einrichten, Vorlage, Zustand."""
@@ -8589,11 +8951,17 @@ def selbsttest():
     alt_pfad, alt_profil = globals()["CONFIG_PATH"], _PROFILE["obj"]
     with tempfile.TemporaryDirectory(prefix="jarvis_selbsttest_") as ordner:
         globals()["CONFIG_PATH"] = Path(ordner) / "config.json"
+        alt_freigabe = os.environ.get("JARVIS_FREIGABE_ORDNER")
+        os.environ["JARVIS_FREIGABE_ORDNER"] = str(Path(ordner) / "freigabe")
         _PROFILE["obj"] = stimmprofile.Profile(Path(ordner) / "profile.json")
         try:
             return _selbsttest()
         finally:
             globals()["CONFIG_PATH"], _PROFILE["obj"] = alt_pfad, alt_profil
+            if alt_freigabe is None:
+                os.environ.pop("JARVIS_FREIGABE_ORDNER", None)
+            else:
+                os.environ["JARVIS_FREIGABE_ORDNER"] = alt_freigabe
 
 
 def _selbsttest():
@@ -9148,6 +9516,60 @@ def _selbsttest():
 
     pruefe("Timer, Wecker, Wetter, Nachrichten, Listen", alltag_pruefen)
 
+    def skills_vorladen_pruefen():
+        import skills
+
+        alt_ordner, gestartet = skills.skills_ordner, []
+        with tempfile.TemporaryDirectory() as tmp:
+            for sid, code in (
+                    ("waechter_kt", 'NAME = "Waechter"\nWERKZEUGE = [{"name": "kt_w", "description": "Testwerkzeug fuer den Selbsttest", "parameters": '
+                                    '{"type": "object", "properties": {"t": {"type": "string"}}}}]\n'
+                                    'def ausfuehren(w, a, jarvis):\n    return "ok"\n'
+                                    'def beim_start(jarvis):\n    jarvis.append("beim_start")\n    return "laeuft"\n'),
+                    ("monitor_kt", 'NAME = "Monitor"\nWERKZEUGE = [{"name": "kt_m_start", "description": "Testwerkzeug fuer den Selbsttest", "parameters": '
+                                   '{"type": "object", "properties": {"t": {"type": "string"}}}}, {"name": "kt_m_suche", '
+                                   '"description": "Testwerkzeug fuer den Selbsttest", "parameters": {"type": "object", "properties": {"q": {"type": '
+                                   '"string"}}, "required": ["q"]}}]\n'
+                                   'def ausfuehren(w, a, jarvis):\n    jarvis.append(w)\n    return "an"\n'),
+                    ("kaputt_kt", 'NAME = "Kaputt"\nWERKZEUGE = [{"name": "kt_k", "description": "Testwerkzeug fuer den Selbsttest", "parameters": '
+                                  '{"type": "object", "properties": {"t": {"type": "string"}}}}]\n'
+                                  'def ausfuehren(w, a, jarvis):\n    return "ok"\n'
+                                  'def beim_start(jarvis):\n    raise RuntimeError("geht nicht")\n')):
+                (Path(tmp) / sid).mkdir()
+                (Path(tmp) / sid / "skill.py").write_text(code, encoding="utf-8")
+            skills.skills_ordner = lambda: Path(tmp)
+            try:
+                skills.neu_laden(KERN_WERKZEUGE, [])
+                skills.gestartet_vergessen()
+                assert skills.hat_beim_start("waechter_kt") and not skills.hat_beim_start("monitor_kt")
+                assert skills.start_werkzeuge("monitor_kt") == ["kt_m_start"]            # nur ohne Pflichtangaben
+                fabrik = lambda sid, ordner: gestartet                                     # noqa: E731
+                e = skills.alle_starten(fabrik, {})
+                assert e["waechter_kt"] == "laeuft" and "monitor_kt" not in e and "Start fehlgeschlagen" in e["kaputt_kt"]
+                assert skills.alle_starten(fabrik, {"monitor_kt": "kt_m_start"}) == {"monitor_kt": "an"}   # nur einmal
+                assert gestartet == ["beim_start", "kt_m_start"]
+                skills.gestartet_vergessen()
+                skills.setze_aus(["waechter_kt"])
+                assert "waechter_kt" not in skills.alle_starten(fabrik, {})           # ausgeschaltet -> nicht starten
+            finally:
+                skills.skills_ordner = alt_ordner
+                skills.setze_aus([])
+                skills.gestartet_vergessen()
+                skills_laden()
+        return "beim_start, gewaehltes Werkzeug, nur einmal, ausgeschaltet, Fehler (simuliert)"
+
+    pruefe("Skills vorladen", skills_vorladen_pruefen)
+
+    def freigabe_pruefen():
+        import freigabe
+        import freigabe_test
+
+        assert freigabe_test.pruefen()
+        assert not freigabe.aktiv() and not volle_freigabe_aktiv()      # Selbsttest laeuft nie mit eingeschalteter Freigabe
+        assert "durch_inhaber_setzen" not in json.dumps(TOOLS)           # kein Werkzeug schaltet die Freigabe
+        return "Einschalten nur durch den Inhaber, Signatur, Leerlauf-Limit, Schutz von Kern, Skills, Dateien (simuliert)"
+
+    pruefe("Volle Freigabe (Selbstausbau, Leerlauf)", freigabe_pruefen)
     def medien_pruefen():
         import medien_test
 

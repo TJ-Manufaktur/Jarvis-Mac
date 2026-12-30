@@ -227,6 +227,11 @@ def maus(aktion, x=None, y=None, bis_x=None, bis_y=None, menge=None, bildkoordin
         time.sleep(0.05)
     else:
         sx, sy = _punkt()
+    import freigabe
+
+    if freigabe.eigenes_fenster(sx, sy) or (bis_x is not None and bis_y is not None and freigabe.eigenes_fenster(
+            *(bild_zu_bildschirm(bis_x, bis_y) if bildkoordinaten else (int(bis_x), int(bis_y))))):
+        return "Fenster von Jarvis selbst bediene ich nicht per Maus (Schutz der Einstellungen)."
     LINKS_AB, LINKS_AUF, RECHTS_AB, RECHTS_AUF, MITTE_AB, MITTE_AUF, RAD = 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x800
     if aktion == "klicken":
         _senden(_maus_eingabe(LINKS_AB), _maus_eingabe(LINKS_AUF))

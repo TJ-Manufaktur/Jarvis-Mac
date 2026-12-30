@@ -31,7 +31,9 @@ import time
 import zipfile
 from pathlib import Path
 
-GESCHUETZT = {"kern.py", "updater.py", "mac_update.py", "waechter.py", "sichern.py", "kern_test.py"}
+GESCHUETZT = {"kern.py", "updater.py", "mac_update.py", "waechter.py", "sichern.py", "kern_test.py", "freigabe.py",
+              "freigabe_test.py"}
+GESCHUETZTE_MODULE = {n[:-3] for n in GESCHUETZT}   # werden immer aus dem Original geladen, nie aus dem Quellcode-Ordner
 MAX_STARTFEHLER = 2
 MAX_DATEI_ZEICHEN = 60000      # ganze Datei an die KI; groessere nur in Ausschnitten
 AUSSCHNITT_ZEILEN = 60
@@ -158,7 +160,7 @@ def einlesen(pfad, version):
 class _KernFinder(importlib.abc.MetaPathFinder):
     def __init__(self, ordner):
         self.ordner = str(ordner)
-        self.namen = {p.stem for p in Path(ordner).glob("*.py")}
+        self.namen = {p.stem for p in Path(ordner).glob("*.py")} - GESCHUETZTE_MODULE
 
     def find_spec(self, name, pfad=None, ziel=None):
         if "." in name or name not in self.namen:
@@ -392,6 +394,11 @@ def anwenden(dateien, aenderungen):
             raise AenderungsFehler(f"Nur .py-Dateien im Hauptordner: {roh!r}")
         if name in GESCHUETZT:
             raise AenderungsFehler(f"{name} ist geschuetzt und darf nicht automatisch geaendert werden.")
+        import freigabe
+
+        grund = freigabe.aenderung_pruefen(name, a.get("alt", ""), a.get("neu", a.get("neu_datei", "")))
+        if grund:
+            raise AenderungsFehler(grund)
         if "neu_datei" in a:
             if name in neu:
                 raise AenderungsFehler(f"{name} gibt es schon - fuer Aenderungen alt/neu verwenden.")
@@ -405,6 +412,11 @@ def anwenden(dateien, aenderungen):
                 raise AenderungsFehler(f"In {name} kommt die alte Stelle {anzahl}-mal vor (muss genau einmal): {alt[:120]!r}")
             neu[name] = neu[name].replace(alt, str(a.get("neu", "")), 1)
         geaendert.add(name)
+    import freigabe
+
+    fehler = freigabe.entwurf_pruefen(dateien, neu)
+    if fehler:
+        raise AenderungsFehler("Schutzregeln verletzt: " + "; ".join(fehler[:5]))
     return neu, geaendert
 
 
@@ -466,6 +478,8 @@ REGELN = (
     f"- Diese Dateien sind tabu: {', '.join(sorted(GESCHUETZT))}.\n"
     "- Code-Stil wie im Projekt: Deutsch, Bezeichner ohne Umlaute. Neue Pakete nur, wenn sie schon importiert werden.\n"
     "- APP_VERSION nicht aendern.\n"
+    "- Die volle Freigabe (freigabe.py) und jede Zeile mit freigabe, geschuetzt, kern_umbau, bestaetigen, BEDIEN_STOPP, "
+    "GEHEIME_DATEIEN, VERBOTEN, BOX_WERKZEUGE oder nur_haus sind tabu - nicht aendern, nicht entfernen, nicht umgehen.\n"
     "- Ist der Auftrag mit einer Aenderung am Code nicht sinnvoll machbar, sag das im Feld 'abbruch'.\n")
 
 

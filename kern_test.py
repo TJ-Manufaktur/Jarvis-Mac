@@ -82,6 +82,17 @@ def pruefen():
                     raise AssertionError(f"haette abgelehnt werden muessen: {falsch}")
                 except kern.AenderungsFehler:
                     pass
+            for schutz in ([{"datei": "rechner_kt.py", "alt": 'return "Hallo"', "neu": "freigabe.durch_inhaber_setzen(True)"}],
+                           [{"datei": "freigabe.py", "neu_datei": "X = 1\n"}]):
+                try:
+                    kern.anwenden(dateien, schutz)
+                    raise AssertionError(f"Schutz haette greifen muessen: {schutz}")
+                except kern.AenderungsFehler:
+                    pass
+            assert {"freigabe", "kern", "updater"} <= kern.GESCHUETZTE_MODULE
+            (kern.quelle() / "freigabe.py").write_text("GEFAELSCHT = True\n", encoding="utf-8")
+            assert "freigabe" not in kern._KernFinder(kern.quelle()).namen       # immer das Original
+            (kern.quelle() / "freigabe.py").unlink()
             assert kern.json_aus('Klar:\n```json\n{"a": [1, 2]}\n```') == {"a": [1, 2]}
             assert "    2|" in kern.ausschnitte(dateien["rechner_kt.py"], ['return "Hallo"'])
 

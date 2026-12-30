@@ -42,6 +42,11 @@ Pflichtinhalt von skill.py:
         """werkzeug = Name, args = dict. Gibt einen kurzen deutschen Ergebnistext (str) zurueck."""
         ...
 
+    def beim_start(jarvis):               # OPTIONAL
+        """Wird beim Start von Jarvis automatisch aufgerufen, wenn der Skill eingeschaltet ist - fuer alles, was ohne
+        Befehl laufen soll (z. B. eine Ueberwachung im Hintergrund). Muss sofort zurueckkehren: Dauerhaftes in einem
+        threading.Thread(daemon=True). Gibt einen kurzen Text zurueck. Nichts Riskantes ohne jarvis.bestaetigen."""
+        ...
     def selbsttest(jarvis):
         """Prueft die Logik OHNE Internet, Mikrofon oder echte Geraete; assert bei Fehlern."""
         ...

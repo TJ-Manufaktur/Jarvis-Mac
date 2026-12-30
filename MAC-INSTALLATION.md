@@ -89,6 +89,15 @@ Danach einfach **„Hey Jarvis“** sagen.
   Quellcode nie selbst herunter, ohne Quellcode gibt es nur Skills. Danach z. B. „Bau dich so um, dass …“. Jarvis legt
   ein Backup an, baut sich um, testet sich, startet neu und prüft sich danach (Diagnose); klappt das nicht, stellt er
   den letzten funktionierenden Stand wieder her. Nach einem Update muss der Quellcode des neuen Baus eingelesen werden.
+- **Volle Freigabe:** Einstellungen → **System** → **„Volle Freigabe“** anhaken und `VOLLE FREIGABE` eintippen. Kann
+  Jarvis einen Teil einer Aufgabe nicht, lernt er es dann selbst (Skill, notfalls Kern-Umbau), schaltet es ohne Rückfrage
+  ein und macht die Aufgabe weiter – höchstens 3-mal pro Aufgabe, nur für dein Profil. Jarvis kann diese Einstellung nie
+  selbst ein- oder ausschalten. Sicherheitsabfragen, Backups und Diagnose bleiben.
+- **Leerlauf-Ausbau** (darunter): Nach 20 Minuten ohne Eingabe sucht Jarvis sich selbst eine Verbesserung und baut sie
+  ein (höchstens stündlich, ohne Ansage, mit Verlauf). Nur mit lokaler KI (Ollama) – oder mit Tageslimit, dann auch mit
+  Claude oder ChatGPT. Nach dem Eintragen **„Leerlauf übernehmen“** drücken.
+- **Skills vorladen:** Eingeschaltete Skills startet Jarvis beim Start selbst. Bei älteren Skills wählst du im
+  Skills-Menü unter „Beim Start ausführen“, was dabei gestartet wird.
 - **Jarvis-Stimme lokal (Beta, Apple-Chip):** eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS über MLX), die
   komplett auf dem Mac berechnet wird. Einstellungen → **Sprache** → **„Jarvis-Stimme lokal (Beta)“** → **Einrichten**:
   Ein Terminal-Fenster lädt einmalig ca. 8 bis 10 GB (Python, mlx-audio, Modelle). Wer schon eine selbst entworfene

@@ -44,9 +44,6 @@ def skills_ordner():
         return ordner
     basis = (Path(sys.executable).parent if getattr(sys, "frozen", False)
              else Path(os.environ.get("JARVIS_ORIGINAL") or Path(__file__).resolve().parent))
-    if sys.platform == "darwin" and getattr(sys, "frozen", False):
-        # nie in die App selbst schreiben (Jarvis.app/Contents/...) - sonst ist sie nach einem Update weg
-        basis = Path.home() / "Library" / "Application Support" / "Jarvis"
     ordner = basis / "Skills"
     try:
         ordner.mkdir(parents=True, exist_ok=True)
@@ -81,6 +78,11 @@ def _modul_laden(ordner, sid):
     datei = Path(ordner) / "skill.py"
     if not datei.exists():
         raise SkillFehler("skill.py fehlt.")
+    import freigabe
+
+    grund = freigabe.skill_pruefen(datei.read_text(encoding="utf-8", errors="replace"))
+    if grund:
+        raise SkillFehler(grund)
     spec = importlib.util.spec_from_file_location(f"jarvis_skill_{sid}_{int(time.time() * 1000)}", datei)
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
@@ -205,6 +207,69 @@ def ausfuehren(werkzeug_name, args, helfer_fabrik):
         traceback.print_exc()
         return f"Der Skill '{sid}' hatte einen Fehler: {type(fehler).__name__}: {fehler}"
     return str(ergebnis if ergebnis is not None else "Erledigt.")[:8000]
+
+
+# ---------------------------------------------------------------- Vorladen beim Start
+
+_GESTARTET = set()
+
+
+def start_werkzeuge(sid):
+    """Werkzeuge eines Skills, die ohne Angaben aufrufbar sind (fuer 'beim Start ausfuehren')."""
+    with _LOCK:
+        e = _GELADEN.get(sid)
+        if not e:
+            return []
+        return [w["function"]["name"] for w in e["werkzeuge"]
+                if not (w["function"].get("parameters") or {}).get("required")]
+
+
+def hat_beim_start(sid):
+    with _LOCK:
+        e = _GELADEN.get(sid)
+        return bool(e and e["modul"] is not None and callable(getattr(e["modul"], "beim_start", None)))
+
+
+def starten(sid, helfer_fabrik, werkzeug=None):
+    """Startet einen eingeschalteten Skill vor: beim_start(jarvis) aus dem Skill, sonst das gewaehlte Werkzeug ohne
+    Angaben. Pro Sitzung nur einmal. Fehler legen Jarvis nie lahm. -> Text oder None (nichts zu tun)"""
+    with _LOCK:
+        e = _GELADEN.get(sid)
+        if not e or e["fehler"] or sid in _AUS or sid in _GESTARTET or e["modul"] is None:
+            return None
+        funktion = getattr(e["modul"], "beim_start", None)
+        if not callable(funktion) and werkzeug not in start_werkzeuge(sid):
+            return None
+        _GESTARTET.add(sid)
+    try:
+        if callable(funktion):
+            ergebnis = funktion(helfer_fabrik(sid, e["ordner"]))
+        else:
+            ergebnis = e["modul"].ausfuehren(werkzeug, {}, helfer_fabrik(sid, e["ordner"]))
+        return str(ergebnis if ergebnis is not None else "gestartet")[:500]
+    except Exception as fehler:
+        traceback.print_exc()
+        return f"Start fehlgeschlagen: {type(fehler).__name__}: {fehler}"[:500]
+
+
+def alle_starten(helfer_fabrik, autostart=None):
+    """Alle eingeschalteten Skills vorladen: mit beim_start() immer, sonst das in autostart {sid: werkzeug} gewaehlte."""
+    ergebnisse = {}
+    for s in liste():
+        if s["aktiv"] and not s["fehler"]:
+            text = starten(s["id"], helfer_fabrik, (autostart or {}).get(s["id"]))
+            if text is not None:
+                ergebnisse[s["id"]] = text
+    return ergebnisse
+
+
+def gestartet_vergessen(sid=None):
+    """Nach dem Ausschalten oder Aendern eines Skills darf er wieder gestartet werden."""
+    with _LOCK:
+        if sid is None:
+            _GESTARTET.clear()
+        else:
+            _GESTARTET.discard(sid)
 
 
 def finde(text):
