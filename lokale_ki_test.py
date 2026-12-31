@@ -71,21 +71,26 @@ def _j(d):
 
 
 def pruefen():
-    assert lokale_ki.vorschlag(8) == "qwen3.5:4b" and lokale_ki.vorschlag(16) == "gemma4:e4b"
-    assert lokale_ki.vorschlag(24) == "gemma4:12b" and lokale_ki.vorschlag(64) == "qwen4:35b-a3b"
-    assert lokale_ki.vorschlag(48) == "qwen3.6:35b"
-    assert lokale_ki.vorschlag(32) == "gemma4:26b"
+    U = lokale_ki.U
+    assert lokale_ki.vorschlag(8) == U + "qwen3.5-abliterated:4b" and lokale_ki.vorschlag(16) == U + "gemma-4-abliterated:e4b"
+    assert lokale_ki.vorschlag(24) == U + "gemma-4-abliterated:12b"
+    assert lokale_ki.vorschlag(64) == U + "Qwen4-abliterated:35b-a3b-UD-Q4_K_M"
+    assert lokale_ki.vorschlag(48) == U + "qwen3.6-abliterated:35b" and lokale_ki.vorschlag(32) == U + "gemma-4-abliterated:26b"
+    assert lokale_ki.vorschlag(4) == U + "qwen3.5-abliterated:2b"
+    assert all(lokale_ki.ist_unzensiert(m) for m in lokale_ki.MODELLE) and len(lokale_ki.MODELLE) >= 12   # nur unzensiert
+    assert not lokale_ki.ist_unzensiert("qwen3.5:9b") and lokale_ki.ist_unzensiert("x/gemma-4-31B-it-uncensored-heretic")
     assert all(lokale_ki.vorschlag(r) in lokale_ki.MODELLE for r in (0, 4, 8, 12, 16, 24, 32, 128))
-    assert "ab 16 GB RAM" in lokale_ki.anzeige("gemma4:e4b")
+    assert "ab 16 GB RAM" in lokale_ki.anzeige(U + "gemma-4-abliterated:e4b")
     ollama = FalschesOllama()
     assert lokale_ki.laeuft(ollama) == "0.40.12" and lokale_ki.laeuft(FalschesOllama(laeuft=False)) is None
     assert lokale_ki.ist_vorhanden("gemma4:e2b", lokale_ki.vorhandene(ollama))
     meldungen = []
-    assert lokale_ki.laden("qwen3.5:9b", meldungen.append, http=ollama)
+    assert lokale_ki.laden(U + "qwen3.5-abliterated:9b", meldungen.append, http=ollama)
     assert "50 %" in " ".join(meldungen) and meldungen[-1].endswith("ist bereit.")
-    assert lokale_ki.ist_vorhanden("qwen3.5:9b", lokale_ki.vorhandene(ollama))
-    for http, modell in ((FalschesOllama(laeuft=False), "qwen3.5:4b"), (FalschesOllama(fehler="kein Platz"), "qwen3.5:4b"),
-                         (ollama, "unbekannt:1b")):
+    assert lokale_ki.ist_vorhanden(U + "qwen3.5-abliterated:9b", lokale_ki.vorhandene(ollama))
+    for http, modell in ((FalschesOllama(laeuft=False), U + "qwen3.5-abliterated:4b"),
+                         (FalschesOllama(fehler="kein Platz"), U + "qwen3.5-abliterated:4b"), (ollama, "unbekannt:1b"),
+                         (ollama, "qwen3.5:9b")):                       # zensierte bietet Jarvis nicht zum Laden an
         try:
             lokale_ki.laden(modell, http=http)
             raise AssertionError("Fehler nicht erkannt")

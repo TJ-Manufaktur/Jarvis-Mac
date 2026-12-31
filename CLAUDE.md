@@ -72,6 +72,8 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   Befehle an eine KI aussortiert, Sensibles standardmaessig abgewaehlt (`sensibel`), optional `aufraeumen` mit der KI,
   Speichern ueber `persoenlichkeit.hinzufuegen` (Quelle `import:<ki>`). `ollama_modelfile` fuer Ollama ausserhalb von
   Jarvis ("Fuer lokale KI ausgeben"). `gedaechtnis_import_test.py`.
+- Lokale KI (`lokale_ki.py`): Modell-Listen (`MODELLE`, `CODING`, `modellwahl.VORSCHLAEGE["ollama"]`, `STANDARD_MODELL`) NUR
+  unzensiert (Wunsch des Inhabers, `ist_unzensiert`), alle auswaehlbar.
 - `kochen.py` – Kochmodus (`Kochsitzung`, lokale Befehle weiter/zurueck/Zutaten/Timer), gestartet ueber Werkzeug `kochmodus`.
 - `pakete.py` – Paketstand aus Versandmails (IMAP nur lesen, App-Passwort per DPAPI in `postfach_zugang.json`, pro Profil
   eine Liste von bis zu 6 Postfaechern, `zugaenge_laden`/`alle_lesen`; alte Einzel-Eintraege werden weiter gelesen).

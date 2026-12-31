@@ -87,7 +87,7 @@ ANBIETER = {
     "openrouter": ("https://openrouter.ai/api/v1/chat/completions",
                    "openrouter/auto", "OpenRouter (viele Modelle, Guthaben noetig)"),
     "ollama": ("http://localhost:11434/v1/chat/completions",
-               "qwen3.5:4b", "Ollama - lokale KI wie Qwen oder Gemma (kostenlos, kein Schluessel)"),
+               "huihui_ai/qwen3.5-abliterated:4b", "Ollama - lokale KI wie Qwen oder Gemma (kostenlos, kein Schluessel)"),
     "claude_abo": ("claude-code", "haiku",
                    "Claude ueber dein Claude-Abo (Claude Code installiert und angemeldet)"),
     "chatgpt_abo": ("chatgpt", "",
@@ -103,7 +103,7 @@ DEFAULT_CONFIG = {
     "kern_umbau": False,         # Jarvis darf seinen eigenen Quellcode aendern (kern.py, nur auf diesem Rechner)
     "coding_aktiv": False,       # Coding-Modell: bei Programmier-Fragen ein eigenes Modell (modellwahl.py)
     "coding_anbieter": "ollama", # ollama | claude_abo | chatgpt_abo | gleich (= wie oben)
-    "coding_modell": "qwen3-coder:30b",   # Ollama-Modelle (Qwen, Gemma) vor der Antwort "nachdenken" lassen (langsamer)
+    "coding_modell": "huihui_ai/qwen3.6-abliterated:35b",   # Ollama-Modelle (Qwen, Gemma) vor der Antwort "nachdenken" lassen (langsamer)
     "ha_url": "http://homeassistant.local:8123",
     "ha_token": "",
     "sprachausgabe": True,
@@ -7579,7 +7579,7 @@ class EinstellungsFenster(ctk.CTkToplevel):
             cfg["coding_aktiv"] = bool(self.coding_an_var.get())
             cfg["coding_anbieter"] = next((k for k, v in self.CODING_ANBIETER.items()
                                            if v == self.coding_anbieter_var.get()), "ollama")
-            cfg["coding_modell"] = self.coding_modell_box.get().strip() or "qwen3-coder:30b"
+            cfg["coding_modell"] = self.coding_modell_box.get().strip() or __import__("modellwahl").STANDARD_MODELL
         cfg["folgefragen"] = bool(self.folge_var.get())
         try:
             cfg["folge_sekunden"] = max(2, min(15, int(float(str(cfg.get("folge_sekunden") or 5).replace(",", ".")))))

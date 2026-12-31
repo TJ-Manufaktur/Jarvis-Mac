@@ -96,6 +96,9 @@ Danach einfach **„Hey Jarvis“** sagen.
 - **Leerlauf-Ausbau** (darunter): Nach 20 Minuten ohne Eingabe sucht Jarvis sich selbst eine Verbesserung und baut sie
   ein (höchstens stündlich, ohne Ansage, mit Verlauf). Nur mit lokaler KI (Ollama) – oder mit Tageslimit, dann auch mit
   Claude oder ChatGPT. Nach dem Eintragen **„Leerlauf übernehmen“** drücken.
+- **Lokale KI nur unzensiert:** Unter Einstellungen → KI → „Lokale KI“ bietet Jarvis nur unzensierte Modelle an
+  (abliterated, von huihui_ai) – 14 Stück von 2 GB bis 81 GB, alle auswählbar. Für ein MacBook mit 64 GB passen am besten
+  „Qwen 3.6 27B“, „Qwen 3.6 35B MoE“ oder „Qwen 4 35B MoE“.
 - **Gedächtnis aus anderen KIs:** Gedächtnis-Fenster → **„Aus anderer KI importieren“**. Export-Prompt kopieren, in
   ChatGPT, Claude oder Gemini einfügen, Antwort zurück in Jarvis einfügen (oder Export-Datei laden), Vorschau prüfen,
   übernehmen. **„Für lokale KI ausgeben“** schreibt ein Ollama-Modelfile, damit auch Ollama außerhalb von Jarvis es kennt.

@@ -8,9 +8,9 @@ Coding-Frage ("und jetzt in JavaScript?") bleiben beim Coding-Modell.
 """
 import re
 
-STANDARD_MODELL = "qwen3-coder:30b"
+STANDARD_MODELL = "huihui_ai/qwen3.6-abliterated:35b"   # nur unzensierte lokale Modelle
 VORSCHLAEGE = {   # Anbieter -> Modell-Vorschlaege (erstes = Standard)
-    "ollama": ["qwen3-coder:30b", "qwen3.6:27b", "devstral:24b", "qwen3.6:35b"],
+    "ollama": ["huihui_ai/qwen3.6-abliterated:35b", "huihui_ai/qwen3.6-abliterated:27b", "huihui_ai/qwen3-coder-next-abliterated:latest"],
     "claude_abo": ["sonnet", "opus"],
     "openrouter": ["qwen/qwen3-coder", "anthropic/claude-sonnet-4.5"],
     "gemini": ["gemini-3.5-pro"],

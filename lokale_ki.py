@@ -6,6 +6,7 @@ verlassen ihn dann nicht. Mit der Einstellung "ollama_adresse" kann Ollama auch 
 weil Grafik und Arbeitsspeicher gemeinsam genutzt werden.
 """
 
+import re
 import json
 
 import requests
@@ -13,32 +14,47 @@ import requests
 ADRESSE = "http://localhost:11434"
 DOWNLOAD_SEITE = "https://ollama.com/download"
 
-# Alle koennen Werkzeuge (Timer, Licht, Wetter ...) aufrufen. ram = empfohlener Arbeitsspeicher in GB.
+# NUR unzensierte Modelle (abliterated: das Ablehnen ist aus dem Modell entfernt, Wissen und Faehigkeiten bleiben wie beim
+# Original). Alle koennen Werkzeuge (Timer, Licht, Wetter ...) aufrufen. ram = empfohlener Arbeitsspeicher in GB - auswaehlbar
+# sind trotzdem alle. Namen genau wie auf ollama.com (geprueft Dezember 2026).
+U = "huihui_ai/"
 MODELLE = {
-    "qwen3.5:4b": {"name": "Qwen 3.5 klein (Alibaba)", "gb": 4, "ram": 8,
-                   "info": "schnell, auch fuer Macs mit 8 GB"},
-    "gemma4:e2b": {"name": "Gemma 4 klein (Google)", "gb": 7, "ram": 8,
-                   "info": "fuer Laptops gebaut, gutes Deutsch"},
-    "qwen3.5:9b": {"name": "Qwen 3.5 mittel (Alibaba)", "gb": 8, "ram": 16,
-                   "info": "gute Mischung aus Tempo und Koennen"},
-    "gemma4:e4b": {"name": "Gemma 4 mittel (Google)", "gb": 10, "ram": 16,
-                   "info": "empfohlen ab 16 GB"},
-    "gemma4:12b": {"name": "Gemma 4 gross (Google)", "gb": 8, "ram": 24,
-                   "info": "klueger, braucht mehr Speicher"},
-    "gemma4:26b": {"name": "Gemma 4 26B MoE (Google)", "gb": 19, "ram": 32,
-                   "info": "gross, aber schnell (nur 4 Mrd. Parameter aktiv)"},
-    "qwen3.6:27b": {"name": "Qwen 3.6 sehr gross (Alibaba)", "gb": 19, "ram": 32,
-                    "info": "nur fuer Macs mit viel Speicher"},
-    "qwen3.6:35b": {"name": "Qwen 3.6 35B MoE (Alibaba)", "gb": 23, "ram": 48,
-                    "info": "stark beim Programmieren und trotzdem schnell (wenige Parameter aktiv)"},
-    "qwen4:35b-a3b": {"name": "Qwen 4 35B MoE (Alibaba, neuestes)", "gb": 37, "ram": 64,
-                      "info": "neuestes Qwen, braucht Ollama 0.40.21 oder neuer"},
-    "qwen3-coder:30b": {"name": "Qwen3 Coder 30B MoE (Alibaba, Programmieren)", "gb": 19, "ram": 32,
-                        "info": "stark beim Programmieren, schnell (nur 3 Mrd. Parameter aktiv) - gut als Coding-Modell"},
-    "devstral:24b": {"name": "Devstral 24B (Mistral, Programmieren)", "gb": 14, "ram": 32,
-                     "info": "fuer Programmier-Aufgaben ueber mehrere Dateien"},
+    U + "qwen3.5-abliterated:2b": {"name": "Qwen 3.5 winzig, unzensiert", "gb": 2, "ram": 8,
+                                   "info": "fuer schwache Rechner"},
+    U + "qwen3.5-abliterated:4b": {"name": "Qwen 3.5 klein, unzensiert", "gb": 4, "ram": 8,
+                                   "info": "schnell, auch fuer Macs mit 8 GB"},
+    U + "gemma-4-abliterated:e2b": {"name": "Gemma 4 klein, unzensiert", "gb": 7, "ram": 8,
+                                    "info": "fuer Laptops gebaut, gutes Deutsch"},
+    U + "qwen3.5-abliterated:9b": {"name": "Qwen 3.5 mittel, unzensiert", "gb": 7, "ram": 16,
+                                   "info": "gute Mischung aus Tempo und Koennen"},
+    U + "gemma-4-abliterated:e4b": {"name": "Gemma 4 mittel, unzensiert", "gb": 10, "ram": 16,
+                                    "info": "empfohlen ab 16 GB"},
+    U + "gemma-4-abliterated:12b": {"name": "Gemma 4 gross, unzensiert", "gb": 8, "ram": 24,
+                                    "info": "klueger, braucht mehr Speicher"},
+    U + "qwen3.6-abliterated:27b": {"name": "Qwen 3.6 27B, unzensiert", "gb": 17, "ram": 32,
+                                    "info": "klug und gruendlich (dicht gebaut)"},
+    U + "gemma-4-abliterated:26b": {"name": "Gemma 4 26B MoE, unzensiert", "gb": 18, "ram": 32,
+                                    "info": "gross, aber schnell (nur 4 Mrd. Parameter aktiv)"},
+    U + "gemma-4-abliterated:31b": {"name": "Gemma 4 31B, unzensiert", "gb": 20, "ram": 32,
+                                    "info": "groesstes dichtes Gemma, sehr gutes Deutsch"},
+    U + "qwen3.6-abliterated:35b": {"name": "Qwen 3.6 35B MoE, unzensiert", "gb": 24, "ram": 48,
+                                    "info": "stark beim Programmieren und trotzdem schnell"},
+    U + "gemma-4-abliterated:48b": {"name": "Gemma 4 48B, unzensiert", "gb": 33, "ram": 64,
+                                    "info": "sehr gross, fuer Macs mit 64 GB"},
+    U + "Qwen4-abliterated:35b-a3b-UD-Q4_K_M": {"name": "Qwen 4 35B MoE, unzensiert (neuestes)", "gb": 36, "ram": 64,
+                                                "info": "neuestes Qwen, braucht ein aktuelles Ollama"},
+    U + "qwen3-coder-next-abliterated:latest": {"name": "Qwen3 Coder Next 80B, unzensiert", "gb": 52, "ram": 96,
+                                                "info": "Programmier-Spezialist, braucht sehr viel Speicher"},
+    U + "qwen3.5-abliterated:122b": {"name": "Qwen 3.5 122B, unzensiert", "gb": 81, "ram": 128,
+                                     "info": "das groesste, nur fuer 128 GB"},
 }
-CODING = ("qwen3-coder:30b", "devstral:24b", "qwen3.6:35b", "qwen3.6:27b")   # Vorschlaege fuer das Coding-Modell
+_UNZENSIERT = re.compile(r"abliterat|uncensor|heretic|obliterat", re.I)
+
+
+def ist_unzensiert(modell):
+    """True fuer unzensierte Modelle (abliterated, uncensored, heretic, obliterated)."""
+    return bool(_UNZENSIERT.search(str(modell or "")))
+CODING = (U + "qwen3.6-abliterated:35b", U + "qwen3.6-abliterated:27b", U + "qwen3-coder-next-abliterated:latest")   # Vorschlaege fuer das Coding-Modell
 
 
 class LokalFehler(Exception):
@@ -75,19 +91,14 @@ def arbeitsspeicher_gb():
 
 
 def vorschlag(ram_gb=None):
-    """Das groesste Modell, das zum Arbeitsspeicher passt (Gemma bevorzugt wegen Deutsch)."""
+    """Das groesste unzensierte Modell, das zum Arbeitsspeicher passt (Gemma bevorzugt wegen Deutsch)."""
     ram = arbeitsspeicher_gb() if ram_gb is None else ram_gb
-    if ram >= 64:
-        return "qwen4:35b-a3b"
-    if ram >= 48:
-        return "qwen3.6:35b"
-    if ram >= 32:
-        return "gemma4:26b"
-    if ram >= 24:
-        return "gemma4:12b"
-    if ram >= 16:
-        return "gemma4:e4b"
-    return "qwen3.5:4b"
+    for grenze, modell in ((64, "Qwen4-abliterated:35b-a3b-UD-Q4_K_M"), (48, "qwen3.6-abliterated:35b"),
+                           (32, "gemma-4-abliterated:26b"), (24, "gemma-4-abliterated:12b"), (16, "gemma-4-abliterated:e4b"),
+                           (8, "qwen3.5-abliterated:4b")):
+        if ram >= grenze:
+            return U + modell
+    return U + "qwen3.5-abliterated:2b"
 
 
 def laeuft(http=requests, adresse=ADRESSE):
