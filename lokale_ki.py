@@ -33,6 +33,8 @@ MODELLE = {
                                     "info": "klueger, braucht mehr Speicher"},
     U + "qwen3.6-abliterated:27b": {"name": "Qwen 3.6 27B, unzensiert", "gb": 17, "ram": 32,
                                     "info": "klug und gruendlich (dicht gebaut)"},
+    "hf.co/AtomicChat/Qwen3.8-27B-Uncensored-GGUF:Q4_K_M": {"name": "Qwen 3.8 27B, unzensiert (AtomicChat)", "gb": 17,
+                                                            "ram": 32, "info": "neuere Qwen-Generation, mit Bildverstaendnis"},
     U + "gemma-4-abliterated:26b": {"name": "Gemma 4 26B MoE, unzensiert", "gb": 18, "ram": 32,
                                     "info": "gross, aber schnell (nur 4 Mrd. Parameter aktiv)"},
     U + "gemma-4-abliterated:31b": {"name": "Gemma 4 31B, unzensiert", "gb": 20, "ram": 32,

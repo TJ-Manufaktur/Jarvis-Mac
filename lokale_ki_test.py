@@ -78,6 +78,7 @@ def pruefen():
     assert lokale_ki.vorschlag(48) == U + "qwen3.6-abliterated:35b" and lokale_ki.vorschlag(32) == U + "gemma-4-abliterated:26b"
     assert lokale_ki.vorschlag(4) == U + "qwen3.5-abliterated:2b"
     assert all(lokale_ki.ist_unzensiert(m) for m in lokale_ki.MODELLE) and len(lokale_ki.MODELLE) >= 12   # nur unzensiert
+    assert "hf.co/AtomicChat/Qwen3.8-27B-Uncensored-GGUF:Q4_K_M" in lokale_ki.MODELLE
     assert not lokale_ki.ist_unzensiert("qwen3.5:9b") and lokale_ki.ist_unzensiert("x/gemma-4-31B-it-uncensored-heretic")
     assert all(lokale_ki.vorschlag(r) in lokale_ki.MODELLE for r in (0, 4, 8, 12, 16, 24, 32, 128))
     assert "ab 16 GB RAM" in lokale_ki.anzeige(U + "gemma-4-abliterated:e4b")
