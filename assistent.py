@@ -6069,6 +6069,150 @@ class AnlernFenster(ctk.CTkToplevel):
         self.destroy()
 
 
+class GedaechtnisImportFenster(ctk.CTkToplevel):
+    """Gedaechtnis aus ChatGPT, Claude, Gemini & Co. uebernehmen (gedaechtnis_import.py). Nichts wird ohne Vorschau gespeichert."""
+
+    def __init__(self, master, pid):
+        import gedaechtnis_import as gi
+
+        super().__init__(master)
+        self.fenster, self.pid, self.fakten, self.haken = master, pid, [], []
+        self.title(f"Gedaechtnis importieren - fuer {profile().name(pid)}")
+        self.geometry("760x680")
+        self.transient(master)
+        self.after(150, self.lift)
+        kopf = ctk.CTkFrame(self, fg_color="transparent")
+        kopf.pack(fill="x", padx=12, pady=(12, 0))
+        ctk.CTkLabel(kopf, text="Aus:").pack(side="left")
+        self.quelle = ctk.StringVar(value="Gemini")
+        ctk.CTkOptionMenu(kopf, values=list(gi.QUELLEN.values()), variable=self.quelle, width=130).pack(side="left", padx=6)
+        ctk.CTkButton(kopf, text="1. Export-Prompt kopieren", width=180, command=self.prompt_kopieren).pack(side="left", padx=6)
+        ctk.CTkButton(kopf, text="Datei laden ...", width=110, command=self.datei_laden).pack(side="left")
+        ctk.CTkLabel(self, text="Kopiere den Export-Prompt in die andere KI und fuege ihre Antwort hier ein - oder lade eine "
+                                "Export-Datei (.txt, .md, .json oder ZIP, z. B. Claudes Gedaechtnis-Download). Passwoerter, "
+                                "Konto- und Kartennummern werden nie uebernommen. Alles bleibt lokal.",
+                     text_color="gray", anchor="w", justify="left", wraplength=720).pack(fill="x", padx=14, pady=(6, 2))
+        self.eingabe = ctk.CTkTextbox(self, height=150)
+        self.eingabe.pack(fill="x", padx=12, pady=4)
+        knopf = ctk.CTkFrame(self, fg_color="transparent")
+        knopf.pack(fill="x", padx=12)
+        ctk.CTkButton(knopf, text="2. Vorschau", width=110, command=self.vorschau).pack(side="left")
+        self.ki_knopf = ctk.CTkButton(knopf, text="Mit KI aufraeumen", width=150, command=self.aufraeumen)
+        self.ki_knopf.pack(side="left", padx=6)
+        self.info = ctk.CTkLabel(knopf, text="", text_color="gray", anchor="w")
+        self.info.pack(side="left", padx=6)
+        self.liste = ctk.CTkScrollableFrame(self)
+        self.liste.pack(fill="both", expand=True, padx=12, pady=6)
+        unten = ctk.CTkFrame(self, fg_color="transparent")
+        unten.pack(fill="x", padx=12, pady=(0, 12))
+        ctk.CTkButton(unten, text="Alle", width=60, command=lambda: [h.set(True) for h, _ in self.haken]).pack(side="left")
+        ctk.CTkButton(unten, text="Keine", width=60, command=lambda: [h.set(False) for h, _ in self.haken]).pack(side="left", padx=6)
+        ctk.CTkButton(unten, text="3. Ausgewaehlte uebernehmen", width=210, command=self.uebernehmen).pack(side="right")
+
+    def _quelle_id(self):
+        import gedaechtnis_import as gi
+
+        return next((k for k, v in gi.QUELLEN.items() if v == self.quelle.get()), "andere")
+
+    def prompt_kopieren(self):
+        import gedaechtnis_import as gi
+
+        self.clipboard_clear()
+        self.clipboard_append(gi.EXPORT_PROMPT)
+        self.info.configure(text="Prompt kopiert - in der anderen KI einfuegen, Antwort hier hinein.")
+
+    def datei_laden(self):
+        import gedaechtnis_import as gi
+
+        pfad = filedialog.askopenfilename(parent=self, title="Gedaechtnis-Export waehlen", filetypes=[
+            ("Text, Markdown, JSON, ZIP", "*.txt *.md *.json *.zip"), ("Alle Dateien", "*.*")])
+        if not pfad:
+            return
+        try:
+            text = gi.text_aus_datei(pfad)
+        except Exception as e:
+            messagebox.showerror(APP_NAME, str(e), parent=self)
+            return
+        self.eingabe.delete("1.0", "end")
+        self.eingabe.insert("1.0", text)
+        self.vorschau()
+
+    def vorschau(self):
+        import gedaechtnis_import as gi
+
+        self.fakten, aussortiert = gi.zerlegen(self.eingabe.get("1.0", "end"))
+        self.zeigen(aussortiert)
+
+    def zeigen(self, aussortiert=()):
+        import persoenlichkeit
+
+        for w in self.liste.winfo_children():
+            w.destroy()
+        self.haken = []
+        bekannt = {persoenlichkeit._norm(e["fakt"]) for e in gedaechtnis_laden(self.pid)}
+        for f in self.fakten:
+            zeile = ctk.CTkFrame(self.liste, fg_color="transparent")
+            zeile.pack(fill="x", pady=1)
+            schon = persoenlichkeit._norm(f["fakt"]) in bekannt
+            var = ctk.BooleanVar(value=not f["sensibel"] and not schon)
+            kat = ctk.StringVar(value=f["kategorie"])
+            ctk.CTkCheckBox(zeile, text="", variable=var, width=24).pack(side="left")
+            ctk.CTkOptionMenu(zeile, values=persoenlichkeit.KATEGORIEN, variable=kat, width=150, height=24).pack(side="left")
+            zusatz = (f"   [{f['sensibel']} - bitte selbst entscheiden]" if f["sensibel"] else "") + \
+                     ("   [schon bekannt]" if schon else "")
+            ctk.CTkLabel(zeile, text=f["fakt"] + zusatz, anchor="w", justify="left", wraplength=500,
+                         text_color="#e0a030" if f["sensibel"] else None).pack(side="left", fill="x", expand=True, padx=6)
+            self.haken.append((var, (f, kat)))
+        for grund, text in aussortiert:
+            ctk.CTkLabel(self.liste, text=f"Aussortiert ({grund}): {text}", text_color="gray", anchor="w",
+                         wraplength=700, justify="left").pack(fill="x", pady=1)
+        self.info.configure(text=f"{len(self.fakten)} Eintraege gefunden, {len(list(aussortiert))} aussortiert.")
+
+    def aufraeumen(self):
+        """Laesst die eingestellte KI (am besten die lokale) die Eintraege umformulieren und einsortieren."""
+        import gedaechtnis_import as gi
+
+        if not self.fakten:
+            self.vorschau()
+        if not self.fakten:
+            return
+        cfg, app = load_config(), self.fenster.app
+        self.ki_knopf.configure(state="disabled", text="KI raeumt auf ...")
+
+        def ki(nachrichten):
+            return app.assistent.api(cfg, nachrichten, werkzeuge=False, lang=True).get("content") or ""
+
+        def arbeiten():
+            neu = gi.aufraeumen(ki, self.fakten)
+
+            def fertig():
+                self.fakten = neu
+                self.zeigen()
+                self.ki_knopf.configure(state="normal", text="Mit KI aufraeumen")
+
+            self.after(0, fertig)
+
+        threading.Thread(target=arbeiten, daemon=True).start()
+
+    def uebernehmen(self):
+        import gedaechtnis_import as gi
+
+        auswahl = [{**f, "kategorie": kat.get()} for var, (f, kat) in self.haken if var.get()]
+        if not auswahl:
+            messagebox.showinfo(APP_NAME, "Nichts ausgewaehlt.", parent=self)
+            return
+        with GEDAECHTNIS_LOCK:
+            daten, neu, bekannt = gi.uebernehmen(gedaechtnis_laden(self.pid), auswahl, self._quelle_id())
+            gedaechtnis_speichern(daten, self.pid)
+        messagebox.showinfo(APP_NAME, f"{neu} neue Eintraege uebernommen" + (f", {bekannt} waren schon bekannt" if bekannt
+                            else "") + ". Jarvis und eine lokale KI kennen sie ab der naechsten Antwort.", parent=self)
+        try:
+            self.fenster.anzeigen()
+        except Exception:
+            pass
+        self.destroy()
+
+
 class GedaechtnisFenster(ctk.CTkToplevel):
     """Alles, was Jarvis ueber dich weiss - ansehen, ergaenzen, einzeln oder komplett loeschen."""
 
@@ -6102,6 +6246,9 @@ class GedaechtnisFenster(ctk.CTkToplevel):
         unten.pack(fill="x", padx=12, pady=(4, 12))
         ctk.CTkButton(unten, text="Lern mich kennen (Fragerunde starten)", width=260,
                       command=self.kennenlernen).pack(side="left")
+        ctk.CTkButton(unten, text="Aus anderer KI importieren", width=190,
+                      command=lambda: GedaechtnisImportFenster(self, self.pid)).pack(side="left", padx=6)
+        ctk.CTkButton(unten, text="Fuer lokale KI ausgeben", width=170, command=self.fuer_ollama).pack(side="left")
         ctk.CTkButton(unten, text="Alles vergessen", width=130, fg_color="#5a1f1f", hover_color="#7a2a2a",
                       command=self.alles_vergessen).pack(side="right")
         self.anzeigen()
@@ -6126,8 +6273,42 @@ class GedaechtnisFenster(ctk.CTkToplevel):
                 zeile.pack(fill="x", padx=6, pady=1)
                 ctk.CTkButton(zeile, text="X", width=28, fg_color="#3a2020", hover_color="#7a2a2a",
                               command=lambda i=e["id"]: self.loeschen(i)).pack(side="right")
-                info = f"   ({'gelernt' if e['quelle'] == 'gelernt' else 'gesagt'}, {e['datum']})"
+                import gedaechtnis_import
+
+                herkunft = ("aus " + gedaechtnis_import.QUELLEN.get(e["quelle"][7:], "anderer KI")
+                            if e["quelle"].startswith("import:") else "gelernt" if e["quelle"] == "gelernt" else "gesagt")
+                info = f"   ({herkunft}, {e['datum']})"
                 ctk.CTkLabel(zeile, text=e["fakt"] + info, anchor="w", justify="left", wraplength=600).pack(side="left", fill="x", expand=True)
+
+    def fuer_ollama(self):
+        """Gedaechtnis als Ollama-Modelfile: eine lokale KI kennt es dann auch ausserhalb von Jarvis."""
+        import gedaechtnis_import
+
+        daten = gedaechtnis_laden(self.pid)
+        if not daten:
+            messagebox.showinfo(APP_NAME, "Das Gedaechtnis ist noch leer.", parent=self)
+            return
+        cfg = load_config()
+        vorschlag = cfg.get("model") if cfg.get("anbieter") == "ollama" else "qwen3:8b"
+        modell = ctk.CTkInputDialog(title=APP_NAME, text=("Welches lokale Modell soll das Gedaechtnis bekommen?\n"
+                                                          "(Name wie in 'ollama list', z. B. qwen3:8b)")).get_input()
+        modell = (modell or "").strip() or vorschlag
+        pfad = filedialog.asksaveasfilename(parent=self, title="Modelfile speichern", initialfile="Modelfile",
+                                            initialdir=os.path.join(os.path.expanduser("~"), "Desktop"))
+        if not pfad:
+            return
+        Path(pfad).write_text(gedaechtnis_import.ollama_modelfile(daten, modell, profile().name(self.pid)),
+                              encoding="utf-8")
+        befehl = f'ollama create jarvis-gedaechtnis -f "{pfad}"'
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(befehl)
+        except Exception:
+            pass
+        messagebox.showinfo(APP_NAME, f"Gespeichert ({len(daten)} Eintraege, Modell {modell}).\n\nIm Terminal ausfuehren "
+                            f"(steht schon in der Zwischenablage):\n{befehl}\n\nDanach z. B. 'ollama run jarvis-gedaechtnis'. "
+                            "In Jarvis selbst ist das nicht noetig - Jarvis gibt sein Gedaechtnis jeder KI ohnehin mit.",
+                            parent=self)
 
     def loeschen(self, eintrag_id):
         with GEDAECHTNIS_LOCK:
@@ -9559,6 +9740,15 @@ def _selbsttest():
         return "beim_start, gewaehltes Werkzeug, nur einmal, ausgeschaltet, Fehler (simuliert)"
 
     pruefe("Skills vorladen", skills_vorladen_pruefen)
+
+    def gedaechtnis_import_pruefen():
+        import gedaechtnis_import_test
+
+        assert gedaechtnis_import_test.pruefen()
+        assert "GedaechtnisImportFenster" in globals()
+        return "ChatGPT/Claude/Gemini-Text, JSON, ZIP, Geheimes aussortiert, Dubletten, Ollama-Modelfile (simuliert)"
+
+    pruefe("Gedaechtnis-Import", gedaechtnis_import_pruefen)
 
     def freigabe_pruefen():
         import freigabe

@@ -96,6 +96,9 @@ Danach einfach **„Hey Jarvis“** sagen.
 - **Leerlauf-Ausbau** (darunter): Nach 20 Minuten ohne Eingabe sucht Jarvis sich selbst eine Verbesserung und baut sie
   ein (höchstens stündlich, ohne Ansage, mit Verlauf). Nur mit lokaler KI (Ollama) – oder mit Tageslimit, dann auch mit
   Claude oder ChatGPT. Nach dem Eintragen **„Leerlauf übernehmen“** drücken.
+- **Gedächtnis aus anderen KIs:** Gedächtnis-Fenster → **„Aus anderer KI importieren“**. Export-Prompt kopieren, in
+  ChatGPT, Claude oder Gemini einfügen, Antwort zurück in Jarvis einfügen (oder Export-Datei laden), Vorschau prüfen,
+  übernehmen. **„Für lokale KI ausgeben“** schreibt ein Ollama-Modelfile, damit auch Ollama außerhalb von Jarvis es kennt.
 - **Skills vorladen:** Eingeschaltete Skills startet Jarvis beim Start selbst. Bei älteren Skills wählst du im
   Skills-Menü unter „Beim Start ausführen“, was dabei gestartet wird.
 - **Jarvis-Stimme lokal (Beta, Apple-Chip):** eine eigene, selbst entworfene Jarvis-Stimme (Qwen3-TTS über MLX), die

@@ -66,6 +66,12 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   (ueber Kern-Neustart per `fortsetzen.json`), hoechstens `MAX_AUTO_AUSBAUTEN` pro Aufgabe. Leerlauf: `App._leerlauf_pruefen`
   (nach `LEERLAUF_MINUTEN`, Abstand `LEERLAUF_ABSTAND_MINUTEN`), nur mit Ollama oder mit Tageslimit, Verlauf
   `leerlauf_verlauf.txt`. Sicherheitsabfragen fuer riskante Aktionen bleiben immer. `freigabe_test.py`.
+- `gedaechtnis_import.py` – Gedaechtnis aus ChatGPT/Claude/Gemini uebernehmen (`GedaechtnisImportFenster`, Knopf im
+  Gedaechtnis-Fenster): `EXPORT_PROMPT` fuer die andere KI, Text/.md/.json/ZIP (`text_aus_datei`), `zerlegen` (Format
+  `Kategorie | Fakt`, Listen, Ueberschriften, JSON), Passwoerter/IBAN/Karten-/Ausweisnummern/Schluessel nie (`geheim`),
+  Befehle an eine KI aussortiert, Sensibles standardmaessig abgewaehlt (`sensibel`), optional `aufraeumen` mit der KI,
+  Speichern ueber `persoenlichkeit.hinzufuegen` (Quelle `import:<ki>`). `ollama_modelfile` fuer Ollama ausserhalb von
+  Jarvis ("Fuer lokale KI ausgeben"). `gedaechtnis_import_test.py`.
 - `kochen.py` – Kochmodus (`Kochsitzung`, lokale Befehle weiter/zurueck/Zutaten/Timer), gestartet ueber Werkzeug `kochmodus`.
 - `pakete.py` – Paketstand aus Versandmails (IMAP nur lesen, App-Passwort per DPAPI in `postfach_zugang.json`, pro Profil
   eine Liste von bis zu 6 Postfaechern, `zugaenge_laden`/`alle_lesen`; alte Einzel-Eintraege werden weiter gelesen).

@@ -48,6 +48,7 @@ jobs:
           python modellwahl_test.py
           python kern_test.py
           python freigabe_test.py
+          python gedaechtnis_import_test.py
 
       - name: Selbsttest (aus dem Quellcode)
         run: |
@@ -73,7 +74,7 @@ jobs:
             --add-data "wallpaper:wallpaper" --add-data "icon.ico:." --add-data "modelle:modelle" --add-data "testdaten:testdaten" --add-data "mac_build.txt:." --add-data "sprachserver:sprachserver" \
             --collect-data customtkinter --collect-all openwakeword --collect-all onnxruntime \
             --collect-all pvporcupine --collect-all edge_tts --collect-all speech_recognition \
-            --hidden-import psutil --hidden-import updater --hidden-import selbstausbau --hidden-import kern --hidden-import kern_test --hidden-import freigabe --hidden-import freigabe_test --hidden-import persoenlichkeit \
+            --hidden-import psutil --hidden-import updater --hidden-import selbstausbau --hidden-import kern --hidden-import kern_test --hidden-import freigabe --hidden-import freigabe_test --hidden-import gedaechtnis_import --hidden-import gedaechtnis_import_test --hidden-import persoenlichkeit \
             --hidden-import spotify --hidden-import spotify_test --hidden-import mac --hidden-import mac_test --hidden-import lokale_ki --hidden-import lokale_ki_test --hidden-import qwen_stimme --hidden-import qwen_stimme_test --hidden-import modellwahl --hidden-import modellwahl_test \
             --hidden-import mac_helfer --hidden-import mac_update --hidden-import mac_update_test \
             --hidden-import AppKit --hidden-import Foundation --hidden-import WebKit --hidden-import Quartz --hidden-import objc \
