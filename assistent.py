@@ -110,6 +110,8 @@ DEFAULT_CONFIG = {
     "sprechtempo": 180,          # nur fuer die Offline-Ersatzstimme
     "name": "Jarvis",
     "akzentfarbe": "#40d1ff",    # Akzentfarbe der Oberflaeche (HUD-Stil)
+    "gespraeche_speichern": True,   # fruehere Gespraeche lokal behalten (Leiste -> Gespraeche)
+    "gespraeche_tage": 0,           # automatisch loeschen nach so vielen Tagen (0 = nie)
     "anrede": "Sir",
     "humor": 60,                 # 0 = sachlich, 100 = sehr frech
     "charakter": "butler",       # butler, tars, kumpel, frech, sachlich (siehe persoenlichkeit.py)
@@ -3587,7 +3589,8 @@ class App(ctk.CTk):
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
         self._nav_knoepfe = {}
-        eintraege = [("Chat", lambda: self.eingabe.focus_set()), ("Gedaechtnis", self.gedaechtnis_zeigen),
+        eintraege = [("Chat", lambda: self.eingabe.focus_set()), ("Gespraeche", self.gespraeche_zeigen),
+                     ("Gedaechtnis", self.gedaechtnis_zeigen),
                      ("Skills", self.skills_zeigen), ("Datenschutz", lambda: DatenschutzFenster(self))]
         for text, befehl in eintraege:
             k = ob.knopf(nav, text, befehl, art="leise", hoehe=44, anchor="w", font=(ob.SCHRIFT, 13))
@@ -3680,6 +3683,8 @@ class App(ctk.CTk):
         ob.knopf(unten, "Sprechen", self.sprechen, art="haupt", breite=104, hoehe=44, corner_radius=22,
                  font=(ob.SCHRIFT, 13, "bold"), fg_color=self.akzent).pack(side="right", pady=6)
         self._ring_zustand = None
+        self.gespraech_id, self.gespraech_start, self._sichern_job = None, 0, None
+        self.after(5000, self._gespraeche_aufraeumen)
         self.after(300, self._ring_folgen)
 
     def _ring_folgen(self):
@@ -3755,6 +3760,8 @@ class App(ctk.CTk):
         self.chat.insert("end", "\n")
         self.chat.configure(state="disabled")
         self.chat.see("end")
+        if not du and not getattr(self, "_gespraech_zeigt", False):
+            self._gespraech_vormerken()
 
     # --- Updates aus GitHub
     def update_pruefen(self, still=False):
@@ -4684,6 +4691,8 @@ class App(ctk.CTk):
             self._lernen_vormerken(sofort=True, verlauf=verlauf, start=self.assistent.lern_stand, profil=alt)
         self.assistent.lern_stand = len(verlauf)
         self.assistent.abschnitt_unsicher = False
+        self._gespraech_sichern()
+        self.gespraech_id, self.gespraech_start = None, len(verlauf)
         self.lern_zaehler = 0
         p.aktiv = pid
         p.speichern()
@@ -5953,14 +5962,89 @@ class App(ctk.CTk):
         # was im alten Gespraech noch nicht ausgewertet wurde, im Hintergrund lernen
         self._lernen_vormerken(sofort=True, verlauf=list(self.assistent.verlauf), start=self.assistent.lern_stand,
                                profil=profile().aktiv)
+        self._gespraech_sichern()
         self.assistent.neu()
+        self.gespraech_id, self.gespraech_start = None, 0
+        self._chat_leeren()
+        cfg = load_config()
+        self._gespraech_zeigt = True
+        self.schreiben(cfg.get("name", "Jarvis"), f"Neues Gespraech, {cfg.get('anrede', 'Sir')}.")
+        self._gespraech_zeigt = False
+
+    def _chat_leeren(self):
         for blase in self.chat._textbox.winfo_children():   # eingebettete Sprechblasen freigeben
             blase.destroy()
         self.chat.configure(state="normal")
         self.chat.delete("1.0", "end")
         self.chat.configure(state="disabled")
-        cfg = load_config()
-        self.schreiben(cfg.get("name", "Jarvis"), f"Neues Gespraech, {cfg.get('anrede', 'Sir')}.")
+
+    # --- Fruehere Gespraeche (gespraeche.py): nur Text, nur lokal, nie fuer Gast, Boxen oder Twitch
+    def _gespraech_vormerken(self):
+        if self._sichern_job:
+            self.after_cancel(self._sichern_job)
+        self._sichern_job = self.after(1500, self._gespraech_sichern)
+
+    def _gespraech_sichern(self):
+        import gespraeche
+
+        self._sichern_job = None
+        try:
+            if not load_config().get("gespraeche_speichern", True):
+                return
+            profil = profile().aktiv
+            nachrichten = self.assistent.gespraech_als_text(ab=self.gespraech_start)
+            if not any(r == "user" for r, _ in nachrichten):
+                return
+            if not self.gespraech_id:
+                self.gespraech_id = gespraeche.neue_id()
+            gespraeche.speichern(daten_ordner(), profil, self.gespraech_id, nachrichten)
+        except Exception:
+            traceback.print_exc()
+
+    def _gespraeche_aufraeumen(self):
+        import gespraeche
+
+        try:
+            gespraeche.aufraeumen(daten_ordner(), int(load_config().get("gespraeche_tage", 0) or 0))
+        except Exception:
+            traceback.print_exc()
+
+    def gespraeche_zeigen(self):
+        self._gespraech_sichern()
+        fenster = getattr(self, "_gespraeche_fenster", None)
+        if fenster and fenster.winfo_exists():
+            fenster.neu_laden()
+            fenster.lift()
+            fenster.focus_force()
+            return
+        self._gespraeche_fenster = GespraecheFenster(self)
+
+    def gespraech_oeffnen(self, gid):
+        """Ein frueheres Gespraech wieder anzeigen und dort weiterreden."""
+        import gespraeche
+
+        d = gespraeche.laden(daten_ordner(), profile().aktiv, gid)
+        if not d:
+            messagebox.showinfo(APP_NAME, "Dieses Gespraech gibt es nicht mehr.", parent=self)
+            return
+        self._gespraech_sichern()
+        self._lernen_vormerken(sofort=True, verlauf=list(self.assistent.verlauf), start=self.assistent.lern_stand,
+                               profil=profile().aktiv)
+        self.assistent.neu()
+        self.assistent.verlauf = [{"role": n["rolle"], "content": n["text"]} for n in d.get("nachrichten", [])
+                                  if n.get("rolle") in ("user", "assistant")]
+        self.assistent.lern_stand = len(self.assistent.verlauf)   # schon Gelerntes nicht noch einmal lernen
+        self.gespraech_id, self.gespraech_start = gid, 0
+        self._chat_leeren()
+        name = load_config().get("name", APP_NAME)
+        self._gespraech_zeigt = True
+        try:
+            for n in d.get("nachrichten", []):
+                self.schreiben("Du" if n.get("rolle") == "user" else name, n.get("text", ""))
+        finally:
+            self._gespraech_zeigt = False
+        self.status(f"Gespraech vom {gespraeche.datum_text(d.get('erstellt', 0))} geoeffnet - du kannst weiterreden.")
+        self.eingabe.focus_set()
 
     def einstellungen(self):
         EinstellungsFenster(self)
@@ -6593,6 +6677,128 @@ class AusbauDialog(ctk.CTkToplevel):
         self.entschieden = True
         self.master_app.ausbau_entschieden(self.ergebnis, aktivieren)
         self.destroy()
+
+
+class GespraecheFenster(ctk.CTkToplevel):
+    """Liste frueherer Gespraeche: Suche, Oeffnen per Klick, Umbenennen, Loeschen. Nur das aktive Profil."""
+
+    def __init__(self, app):
+        import oberflaeche as ob
+
+        super().__init__(app)
+        self.app, self.ob = app, ob
+        F = ob.F
+        self.title(f"{APP_NAME} - Gespraeche")
+        self.geometry("560x640")
+        self.configure(fg_color=F["grund"])
+        self.transient(app)
+        kopf = ctk.CTkFrame(self, fg_color="transparent")
+        kopf.pack(fill="x", padx=20, pady=(18, 8))
+        ctk.CTkLabel(kopf, text="Fruehere Gespraeche", font=(ob.SCHRIFT, 17, "bold"), text_color=F["text"]).pack(side="left")
+        ob.knopf(kopf, "Neues Gespraech", self._neu, art="haupt", hoehe=32).pack(side="right")
+        self.suche = ctk.CTkEntry(self, placeholder_text="Suchen ...", height=36, fg_color=F["flaeche"],
+                                  border_color=F["rand"], text_color=F["text"])
+        self.suche.pack(fill="x", padx=20, pady=(0, 8))
+        self.suche.bind("<KeyRelease>", lambda e: self._spaeter_laden())
+        self.liste = ctk.CTkScrollableFrame(self, fg_color=F["grund"])
+        self.liste.pack(fill="both", expand=True, padx=12)
+        fuss = ctk.CTkFrame(self, fg_color="transparent")
+        fuss.pack(fill="x", padx=20, pady=12)
+        cfg = load_config()
+        self.speichern_var = ctk.BooleanVar(value=bool(cfg.get("gespraeche_speichern", True)))
+        ctk.CTkSwitch(fuss, text="Gespraeche speichern", variable=self.speichern_var, command=self._einstellung,
+                      progress_color=app.akzent, text_color=F["text2"]).pack(side="left")
+        self.tage_namen = {"nie loeschen": 0, "nach 30 Tagen": 30, "nach 90 Tagen": 90, "nach 1 Jahr": 365}
+        aktuell = next((k for k, v in self.tage_namen.items() if v == int(cfg.get("gespraeche_tage", 0) or 0)),
+                       "nie loeschen")
+        self.tage_var = ctk.StringVar(value=aktuell)
+        ctk.CTkOptionMenu(fuss, values=list(self.tage_namen), variable=self.tage_var, width=140,
+                          command=lambda _: self._einstellung(), fg_color=F["karte"], button_color=F["karte"],
+                          text_color=F["text2"]).pack(side="right")
+        ob.knopf(self, "Alle Gespraeche dieses Profils loeschen", self._alle_loeschen, art="leise",
+                 hoehe=30).pack(pady=(0, 12))
+        self._job = None
+        self.neu_laden()
+
+    def _spaeter_laden(self):
+        if self._job:
+            self.after_cancel(self._job)
+        self._job = self.after(250, self.neu_laden)
+
+    def neu_laden(self):
+        import gespraeche
+
+        F, ob = self.ob.F, self.ob
+        for w in self.liste.winfo_children():
+            w.destroy()
+        eintraege = gespraeche.liste(daten_ordner(), profile().aktiv, self.suche.get())
+        if not eintraege:
+            text = "Keine Treffer." if self.suche.get().strip() else ("Noch keine gespeicherten Gespraeche." if
+                   self.speichern_var.get() else "Gespraeche werden nicht gespeichert (Schalter unten).")
+            ctk.CTkLabel(self.liste, text=text, text_color=F["leise"], font=(ob.SCHRIFT, 13)).pack(pady=30)
+            return
+        for e in eintraege[:300]:
+            zeile = ctk.CTkFrame(self.liste, fg_color=F["flaeche"] if e["id"] == self.app.gespraech_id else "transparent",
+                                 corner_radius=8)
+            zeile.pack(fill="x", pady=2)
+            links = ctk.CTkFrame(zeile, fg_color="transparent")
+            links.pack(side="left", fill="x", expand=True, padx=10, pady=6)
+            titel = ctk.CTkLabel(links, text=e["titel"], anchor="w", font=(ob.SCHRIFT, 13), text_color=F["text"],
+                                 cursor="hand2")
+            titel.pack(fill="x")
+            unter = gespraeche.datum_text(e["geaendert"]) + (f"  \u00b7  {e['treffer']}" if e["treffer"] else "")
+            info = ctk.CTkLabel(links, text=unter[:90], anchor="w", font=(ob.SCHRIFT, 11), text_color=F["leise"],
+                                cursor="hand2")
+            info.pack(fill="x")
+            for w in (zeile, links, titel, info):
+                w.bind("<Button-1>", lambda ev, g=e["id"]: self._oeffnen(g))
+            ob.knopf(zeile, "Loeschen", lambda g=e["id"]: self._loeschen(g), art="leise", breite=70,
+                     hoehe=28).pack(side="right", padx=(0, 6))
+            ob.knopf(zeile, "Umbenennen", lambda g=e["id"], t=e["titel"]: self._umbenennen(g, t), art="leise",
+                     breite=90, hoehe=28).pack(side="right")
+
+    def _oeffnen(self, gid):
+        self.app.gespraech_oeffnen(gid)
+        self.neu_laden()
+
+    def _neu(self):
+        self.app.neues_gespraech()
+        self.neu_laden()
+
+    def _umbenennen(self, gid, titel):
+        import gespraeche
+
+        neu = ctk.CTkInputDialog(title="Umbenennen", text=f"Neuer Name fuer \"{titel}\":").get_input()
+        if neu and gespraeche.umbenennen(daten_ordner(), profile().aktiv, gid, neu):
+            self.neu_laden()
+
+    def _loeschen(self, gid):
+        import gespraeche
+
+        if messagebox.askyesno(APP_NAME, "Dieses Gespraech endgueltig loeschen?", parent=self):
+            gespraeche.loeschen(daten_ordner(), profile().aktiv, gid)
+            if gid == self.app.gespraech_id:
+                self.app.gespraech_id = None
+                self.app.gespraech_start = len(self.app.assistent.verlauf)
+            self.neu_laden()
+
+    def _alle_loeschen(self):
+        import gespraeche
+
+        if messagebox.askyesno(APP_NAME, "Alle gespeicherten Gespraeche dieses Profils endgueltig loeschen?",
+                               parent=self):
+            gespraeche.alle_loeschen(daten_ordner(), profile().aktiv)
+            self.app.gespraech_id = None
+            self.app.gespraech_start = len(self.app.assistent.verlauf)
+            self.neu_laden()
+
+    def _einstellung(self):
+        cfg = load_config()
+        cfg["gespraeche_speichern"] = bool(self.speichern_var.get())
+        cfg["gespraeche_tage"] = self.tage_namen.get(self.tage_var.get(), 0)
+        config_speichern(cfg)
+        self.app._gespraeche_aufraeumen()
+        self.neu_laden()
 
 
 class SkillsFenster(ctk.CTkToplevel):
@@ -10061,6 +10267,13 @@ def _selbsttest():
         assert all(hasattr(ob, n) for n in ("HudRing", "UpdateFenster", "knopf", "karte"))
 
     pruefe("Oberflaeche (HUD-Stil, Update-Fenster)", oberflaeche_pruefen)
+
+    def gespraeche_pruefen():
+        import gespraeche_test
+
+        gespraeche_test.test()
+
+    pruefe("Fruehere Gespraeche (speichern, suchen, oeffnen)", gespraeche_pruefen)
 
     def kalender_pruefen():
         import kalender_test

@@ -24,6 +24,10 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   nur solange hoert/denkt/spricht oder Fortschritt), `UpdateFenster` (Aussenring = Fortschritt). Hauptfenster in
   `App._oberflaeche_bauen` (Leiste links, Gespraech mit Blasen, rechts Ring/Lauschen/Persoenlichkeit), Ring folgt
   `HUD_STATUS` in `App._ring_folgen`. Einstellung `akzentfarbe`. Installer-Bilder: `tools/installer_bilder.py NAME`.
+- `gespraeche.py` – Fruehere Gespraeche (wie ChatGPT/Claude): `<Datenordner>/gespraeche/<profil>/<id>.json`, nur Text
+  (user/assistant), nie Gast/Boxen/Twitch. App: `_gespraech_vormerken` nach jeder Antwort, `_gespraech_sichern`,
+  `gespraech_oeffnen(gid)` (Verlauf wiederherstellen, `lern_stand` = Ende), `GespraecheFenster` (Suche, Umbenennen,
+  Loeschen). Einstellungen `gespraeche_speichern`, `gespraeche_tage`. `gespraeche_test.py`.
 - `persoenlichkeit.py` – Charaktere (`CHARAKTERE`), Regler-Texte, Gedächtnis (Fakten mit Kategorie) und automatisches Lernen.
 - `alltag.py` – Timer/Wecker/Erinnerungen (`Planer`), Wetter (Open-Meteo), Nachrichten (RSS), Listen, PC-Steuerung, Systemstatus, Dolmetscher-Hilfen; `alltag_test.py` testet ohne Internet.
 - `medien.py` – Radio (radio-browser.info + Favoriten), neueste Podcast-Folge (Apple-Verzeichnis + RSS), Einschlafgeraeusche

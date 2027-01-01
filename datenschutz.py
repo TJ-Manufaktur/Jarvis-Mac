@@ -29,6 +29,10 @@ def lokale_daten(daten_ordner, memory_pfad, cfg):
     fakten = sum(len(_json(p, [])) for p in gedaechtnis if Path(p).exists())
     dazu("gedaechtnis", "Gedaechtnis", "Was Jarvis sich ueber dich und andere Profile gemerkt hat (Fakten, Vorlieben).",
          _anzahl_text(fakten, "Eintrag", "Eintraege"), gedaechtnis)
+    gespraeche = sorted((o / "gespraeche").glob("*/*.json")) if (o / "gespraeche").exists() else []
+    dazu("gespraeche", "Fruehere Gespraeche", "Text deiner gespeicherten Gespraeche (pro Profil, nie Gast, Boxen oder "
+         "Twitch). Einstellbar in der Leiste unter Gespraeche.", _anzahl_text(len(gespraeche), "Gespraech", "Gespraeche"),
+         gespraeche)
     erinnerungen = _json(o / "erinnerungen.json", [])
     dazu("erinnerungen", "Timer, Wecker, Erinnerungen", "Was gestellt ist.",
          _anzahl_text(len(erinnerungen), "Eintrag", "Eintraege"), [o / "erinnerungen.json"])
