@@ -109,6 +109,7 @@ DEFAULT_CONFIG = {
     "sprachausgabe": True,
     "sprechtempo": 180,          # nur fuer die Offline-Ersatzstimme
     "name": "Jarvis",
+    "akzentfarbe": "#40d1ff",    # Akzentfarbe der Oberflaeche (HUD-Stil)
     "anrede": "Sir",
     "humor": 60,                 # 0 = sachlich, 100 = sehr frech
     "charakter": "butler",       # butler, tars, kumpel, frech, sachlich (siehe persoenlichkeit.py)
@@ -3509,57 +3510,7 @@ class App(ctk.CTk):
         self.nach_antwort = None   # z. B. Neustart oder Update, ausgefuehrt nachdem die Antwort gesprochen wurde
         self.bind("<Escape>", lambda e: self.stoppen())
 
-        self.chat = ctk.CTkTextbox(self, wrap="word", font=("Segoe UI", 14))
-        self.chat.pack(fill="both", expand=True, padx=12, pady=(12, 6))
-        self.chat.configure(state="disabled")
-
-        self.statuszeile = ctk.CTkLabel(self, text="Bereit", anchor="w", text_color="gray")
-        self.statuszeile.pack(fill="x", padx=14)
-
-        unten = ctk.CTkFrame(self, fg_color="transparent")
-        unten.pack(fill="x", padx=12, pady=(4, 8))
-        self.eingabe = ctk.CTkEntry(unten, placeholder_text="Nachricht eingeben ...", font=("Segoe UI", 14))
-        self.eingabe.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.eingabe.bind("<Return>", lambda e: self.senden())
-        ctk.CTkButton(unten, text="Senden", width=80, command=self.senden).pack(side="left")
-
-        import persoenlichkeit
-
-        humor = ctk.CTkFrame(self, fg_color="transparent")
-        humor.pack(fill="x", padx=12, pady=(0, 8))
-        self.profil_var = ctk.StringVar(value="")
-        self.profil_auswahl = ctk.CTkOptionMenu(humor, values=["Hauptnutzer"], variable=self.profil_var, width=120,
-                                                command=self.profil_ausgewaehlt, fg_color="#0b3a4a", button_color="#145b73")
-        self.profil_auswahl.pack(side="left", padx=(0, 8))
-        self.profile_anzeigen()
-        self.charakter_namen = {v["name"]: k for k, v in persoenlichkeit.CHARAKTERE.items()}
-        self.charakter_var = ctk.StringVar(value=persoenlichkeit.CHARAKTERE.get(
-            cfg.get("charakter"), persoenlichkeit.CHARAKTERE["butler"])["name"])
-        ctk.CTkOptionMenu(humor, values=list(self.charakter_namen), variable=self.charakter_var, width=210,
-                          command=self.charakter_geaendert).pack(side="left", padx=(0, 12))
-        ctk.CTkButton(humor, text="Gedaechtnis", width=105, command=self.gedaechtnis_zeigen,
-                      fg_color="#0b3a4a", hover_color="#145b73").pack(side="right", padx=(10, 0))
-        ctk.CTkLabel(humor, text="Humor").pack(side="left", padx=(2, 8))
-        self.humor_regler = ctk.CTkSlider(humor, from_=0, to=100, number_of_steps=100, command=self.humor_geaendert)
-        self.humor_regler.set(int(cfg.get("humor", 60)))
-        self.humor_regler.pack(side="left", fill="x", expand=True)
-        self.humor_wert = ctk.CTkLabel(humor, text=f"{int(cfg.get('humor', 60))} %", width=50)
-        self.humor_wert.pack(side="left", padx=(8, 0))
-
-        leiste = ctk.CTkFrame(self, fg_color="transparent")
-        leiste.pack(fill="x", padx=12, pady=(0, 12))
-        ctk.CTkButton(leiste, text="Sprechen", width=95, command=self.sprechen).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(leiste, text="Stopp", width=70, command=self.stoppen,
-                      fg_color="#5a1f1f", hover_color="#7a2a2a").pack(side="left", padx=(0, 6))
-        ctk.CTkButton(leiste, text="Bildschirm", width=95, command=self.bildschirm).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(leiste, text="Datei anhaengen", width=120, command=self.datei_waehlen).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(leiste, text="Neues Gespraech", width=120, command=self.neues_gespraech).pack(side="left", padx=(0, 6))
-        ctk.CTkButton(leiste, text="Einstellungen", width=110, command=self.einstellungen).pack(side="right")
-        ctk.CTkButton(leiste, text="Ausblenden", width=95, command=self.ausblenden,
-                      fg_color="#0b3a4a", hover_color="#145b73").pack(side="right", padx=(0, 6))
-        self.lausch_var = ctk.BooleanVar(value=bool(cfg.get("aktivierungswort", True)))
-        ctk.CTkSwitch(leiste, text="Lauschen", variable=self.lausch_var, command=self.lauschen_umschalten,
-                      width=90).pack(side="right", padx=(0, 10))
+        self._oberflaeche_bauen(cfg)
 
         self.after(100, self.queue_abarbeiten)
         self.hud_server = hud_server_starten(cfg.get("hud_port", 8765))
@@ -3600,6 +3551,158 @@ class App(ctk.CTk):
         if self.lausch_var.get():
             self.lauscher_starten()
 
+    # --- Aufbau des Hauptfensters (HUD-Stil, siehe oberflaeche.py)
+    def _oberflaeche_bauen(self, cfg):
+        import oberflaeche as ob
+        import persoenlichkeit
+
+        F = ob.F
+        self.akzent = ob.akzent(cfg)
+        self.configure(fg_color=F["grund"])
+        self.geometry("1120x720")
+        self.minsize(900, 600)
+
+        kopf = ctk.CTkFrame(self, fg_color=F["leiste"], corner_radius=0, height=50)
+        kopf.pack(fill="x")
+        kopf.pack_propagate(False)
+        ctk.CTkLabel(kopf, text="\u25c9", font=(ob.SCHRIFT, 18), text_color=self.akzent).pack(side="left", padx=(18, 8))
+        ctk.CTkLabel(kopf, text=" ".join(APP_NAME.upper()), font=(ob.SCHRIFT, 14, "bold"),
+                     text_color=F["text"]).pack(side="left")
+        ctk.CTkLabel(kopf, text=APP_VERSION, font=(ob.MONO, 11), text_color=F["leise"]).pack(side="left", padx=(12, 0))
+        self.profil_var = ctk.StringVar(value="")
+        self.profil_auswahl = ctk.CTkOptionMenu(kopf, values=["Hauptnutzer"], variable=self.profil_var, width=150,
+                                                height=30, command=self.profil_ausgewaehlt, fg_color=F["karte"],
+                                                button_color=F["karte"], button_hover_color=F["rand"],
+                                                text_color=F["text2"], font=(ob.SCHRIFT, 12), corner_radius=15)
+        self.profil_auswahl.pack(side="right", padx=(8, 18))
+        self.profile_anzeigen()
+        self.modell_anzeige = ctk.CTkLabel(kopf, text="", font=(ob.MONO, 11), text_color=F["leise"])
+        self.modell_anzeige.pack(side="right", padx=8)
+
+        rumpf = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
+        rumpf.pack(fill="both", expand=True)
+
+        # linke Leiste: Bereiche statt zehn Knoepfe
+        nav = ctk.CTkFrame(rumpf, fg_color=F["seite"], corner_radius=0, width=136)
+        nav.pack(side="left", fill="y")
+        nav.pack_propagate(False)
+        self._nav_knoepfe = {}
+        eintraege = [("Chat", lambda: self.eingabe.focus_set()), ("Gedaechtnis", self.gedaechtnis_zeigen),
+                     ("Skills", self.skills_zeigen), ("Datenschutz", lambda: DatenschutzFenster(self))]
+        for text, befehl in eintraege:
+            k = ob.knopf(nav, text, befehl, art="leise", hoehe=44, anchor="w", font=(ob.SCHRIFT, 13))
+            k.pack(fill="x", padx=10, pady=(12 if text == "Chat" else 2, 0))
+            self._nav_knoepfe[text] = k
+        self._nav_knoepfe["Chat"].configure(fg_color=F["karte"], text_color=F["text"])
+        ob.knopf(nav, "Einstellungen", self.einstellungen, art="leise", hoehe=44, anchor="w",
+                 font=(ob.SCHRIFT, 13)).pack(side="bottom", fill="x", padx=10, pady=12)
+
+        # rechte Seite: HUD-Ring, Lauschen, Persoenlichkeit
+        seite = ctk.CTkFrame(rumpf, fg_color=F["seite"], corner_radius=0, width=300)
+        seite.pack(side="right", fill="y")
+        seite.pack_propagate(False)
+        self.ring = ob.HudRing(seite, groesse=176, farbe=self.akzent, hintergrund=F["seite"])
+        self.ring.pack(pady=(22, 6))
+        self.ring_text = ctk.CTkLabel(seite, text="BEREIT", font=(ob.MONO, 12), text_color=self.akzent)
+        self.ring_text.pack(pady=(0, 16))
+
+        lausch = ob.karte(seite)
+        lausch.pack(fill="x", padx=20, pady=(0, 14))
+        self.lausch_var = ctk.BooleanVar(value=bool(cfg.get("aktivierungswort", True)))
+        ctk.CTkLabel(lausch, text="Lauschen", font=(ob.SCHRIFT, 13), text_color=F["text"]).pack(side="left", padx=14, pady=12)
+        ctk.CTkSwitch(lausch, text="", variable=self.lausch_var, command=self.lauschen_umschalten, width=46,
+                      progress_color=self.akzent, button_color=F["text"]).pack(side="right", padx=10)
+
+        pers = ob.karte(seite)
+        pers.pack(fill="x", padx=20)
+        ob.ueberschrift(pers, "Persoenlichkeit").pack(fill="x", padx=14, pady=(12, 8))
+        self.charakter_namen = {v["name"]: k for k, v in persoenlichkeit.CHARAKTERE.items()}
+        self.charakter_var = ctk.StringVar(value=persoenlichkeit.CHARAKTERE.get(
+            cfg.get("charakter"), persoenlichkeit.CHARAKTERE["butler"])["name"])
+        ctk.CTkOptionMenu(pers, values=list(self.charakter_namen), variable=self.charakter_var, height=34,
+                          command=self.charakter_geaendert, fg_color=F["karte"], button_color=F["karte"],
+                          button_hover_color=F["rand"], text_color=F["text"], font=(ob.SCHRIFT, 12),
+                          dynamic_resizing=False).pack(fill="x", padx=14)
+        zeile = ctk.CTkFrame(pers, fg_color="transparent")
+        zeile.pack(fill="x", padx=14, pady=(12, 4))
+        ctk.CTkLabel(zeile, text="Humor", font=(ob.SCHRIFT, 12), text_color=F["text2"]).pack(side="left")
+        self.humor_wert = ctk.CTkLabel(zeile, text=f"{int(cfg.get('humor', 60))} %", font=(ob.MONO, 12),
+                                       text_color=F["text2"])
+        self.humor_wert.pack(side="right")
+        self.humor_regler = ctk.CTkSlider(pers, from_=0, to=100, number_of_steps=100, command=self.humor_geaendert,
+                                          progress_color=self.akzent, button_color=F["text"],
+                                          button_hover_color=F["text"], fg_color=F["linie"])
+        self.humor_regler.set(int(cfg.get("humor", 60)))
+        self.humor_regler.pack(fill="x", padx=10, pady=(0, 14))
+
+        unten_r = ctk.CTkFrame(seite, fg_color="transparent")
+        unten_r.pack(side="bottom", fill="x", padx=20, pady=18)
+        ob.knopf(unten_r, "Ausblenden", self.ausblenden, hoehe=40).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        ob.knopf(unten_r, "Stopp", self.stoppen, art="gefahr", hoehe=40).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+        # Mitte: Gespraech
+        mitte = ctk.CTkFrame(rumpf, fg_color=F["grund"], corner_radius=0)
+        mitte.pack(side="left", fill="both", expand=True)
+        mkopf = ctk.CTkFrame(mitte, fg_color="transparent", height=52)
+        mkopf.pack(fill="x", padx=24)
+        mkopf.pack_propagate(False)
+        ctk.CTkLabel(mkopf, text="Gespraech", font=(ob.SCHRIFT, 15, "bold"), text_color=F["text"]).pack(side="left")
+        ob.knopf(mkopf, "Neues Gespraech", self.neues_gespraech, hoehe=32).pack(side="right")
+
+        self.chat = ctk.CTkTextbox(mitte, wrap="word", font=(ob.SCHRIFT, 14), fg_color=F["grund"],
+                                   text_color=F["text"], border_width=0, activate_scrollbars=True)
+        self.chat.pack(fill="both", expand=True, padx=14, pady=(0, 4))
+        t = self.chat._textbox
+        t.tag_configure("wer_ki", foreground=self.akzent, font=(ob.MONO, 10), spacing1=10, lmargin1=10)
+        t.tag_configure("text_ki", foreground="#dcefff", lmargin1=10, lmargin2=10, rmargin=120, spacing3=6)
+        t.tag_configure("wer_du", foreground=F["leise"], font=(ob.MONO, 10), justify="right", spacing1=10, rmargin=10)
+        t.tag_configure("text_du", foreground=F["text"], background=F["blase"], justify="right", lmargin1=160,
+                        lmargin2=160, rmargin=10, spacing1=6, spacing3=6)
+        t.tag_configure("zeile_du", justify="right", rmargin=10)
+        self.chat.configure(state="disabled")
+
+        self.statuszeile = ctk.CTkLabel(mitte, text="Bereit", anchor="w", text_color=F["leise"], font=(ob.SCHRIFT, 12))
+        self.statuszeile.pack(fill="x", padx=26)
+
+        chips = ctk.CTkFrame(mitte, fg_color="transparent")
+        chips.pack(fill="x", padx=24, pady=(4, 8))
+        for text, befehl in (("Bildschirm ansehen", self.bildschirm), ("Datei anhaengen", self.datei_waehlen)):
+            ob.knopf(chips, text, befehl, art="chip", hoehe=30).pack(side="left", padx=(0, 8))
+
+        unten = ctk.CTkFrame(mitte, fg_color=F["flaeche"], border_width=1, border_color=F["rand"], corner_radius=14)
+        unten.pack(fill="x", padx=24, pady=(0, 20))
+        self.eingabe = ctk.CTkEntry(unten, placeholder_text=f"Nachricht an {APP_NAME} ...", font=(ob.SCHRIFT, 14),
+                                    fg_color=F["flaeche"], border_width=0, text_color=F["text"], height=40)
+        self.eingabe.pack(side="left", fill="x", expand=True, padx=(14, 6), pady=6)
+        self.eingabe.bind("<Return>", lambda e: self.senden())
+        ob.knopf(unten, "\u27a4", self.senden, breite=44, hoehe=44, corner_radius=22, border_spacing=0,
+                 font=(ob.SCHRIFT, 16)).pack(side="right", padx=(4, 8), pady=6)
+        ob.knopf(unten, "Sprechen", self.sprechen, art="haupt", breite=104, hoehe=44, corner_radius=22,
+                 font=(ob.SCHRIFT, 13, "bold"), fg_color=self.akzent).pack(side="right", pady=6)
+        self._ring_zustand = None
+        self.after(300, self._ring_folgen)
+
+    def _ring_folgen(self):
+        """Ring und Kopfzeile folgen dem HUD-Zustand. Billig: nur bei Aenderung wird etwas neu gesetzt."""
+        try:
+            with HUD_LOCK:
+                zustand = HUD_STATUS.get("zustand", "bereit")
+            if zustand != self._ring_zustand:
+                import oberflaeche as ob
+
+                self._ring_zustand = zustand
+                self.ring.setze(zustand)
+                self.ring_text.configure(text=ob.ZUSTAND_TEXT.get(zustand, "BEREIT"),
+                                         text_color="#ff6e5f" if zustand == "offline" else self.akzent)
+            cfg = load_config()
+            modell = f"KI: {'LOKAL' if cfg.get('anbieter') == 'ollama' else str(cfg.get('anbieter', '')).upper()}" \
+                     f" \u00b7 {str(cfg.get('model', '')).split('/')[-1].upper()[:26]}"
+            if self.modell_anzeige.cget("text") != modell:
+                self.modell_anzeige.configure(text=modell)
+        except Exception:
+            traceback.print_exc()
+        self.after(400 if self.state() != "withdrawn" else 2000, self._ring_folgen)
+
     # --- Hilfen fuer Threads
     def queue_abarbeiten(self):
         try:
@@ -3631,8 +3734,25 @@ class App(ctk.CTk):
         return ergebnis.get("ja", False)
 
     def schreiben(self, wer, text):
+        du = str(wer).startswith("Du")
         self.chat.configure(state="normal")
-        self.chat.insert("end", f"{wer}:\n{text}\n\n")
+        self.chat.insert("end", f"{str(wer).upper() if not du else wer}\n", "wer_du" if du else "wer_ki")
+        if du:   # eigene Nachricht als runde Blase rechts
+            t = self.chat._textbox
+            start = t.index("end-1c")
+            try:
+                import oberflaeche as ob
+
+                blase = ctk.CTkLabel(t, text=str(text), wraplength=420, justify="left", fg_color=ob.F["blase"],
+                                     text_color=ob.F["text"], corner_radius=12, font=(ob.SCHRIFT, 14), padx=14, pady=8)
+                t.window_create("end", window=blase)
+            except Exception:
+                t.insert("end", str(text))
+            t.insert("end", "\n")
+            t.tag_add("zeile_du", start, "end-1c")
+        else:
+            self.chat.insert("end", f"{text}\n", "text_ki")
+        self.chat.insert("end", "\n")
         self.chat.configure(state="disabled")
         self.chat.see("end")
 
@@ -3687,24 +3807,48 @@ class App(ctk.CTk):
     def update_installieren(self, info):
         import updater
 
+        import oberflaeche
+
         hud_setzen(zustand="denkt", antwort=f"Update auf Version {info['latest']} ...")
         self.status(f"Lade Update {info['latest']} ...")
+        fenster = None
+        try:
+            fenster = oberflaeche.UpdateFenster(self, APP_NAME, info.get("current", APP_VERSION), info["latest"],
+                                                farbe=getattr(self, "akzent", None))
+        except Exception:
+            traceback.print_exc()
+
+        def melden(text):
+            self.status(text)
+            if fenster:
+                self.im_ui(lambda t=text: fenster.winfo_exists() and fenster.melden(t))
+
+        def schritt(i, text):
+            if fenster:
+                self.im_ui(lambda: fenster.winfo_exists() and fenster.schritt(i, text))
 
         def laden():
             try:
                 if info.get("beta"):
                     # Beta: Programm-ZIP direkt einspielen (der Installer laedt immer die neueste fertige Version)
-                    pfad = updater.zurueck_laden(info["zip"], self.status)
+                    pfad = updater.zurueck_laden(info["zip"], melden)
                 else:
-                    pfad = updater.download_setup(info, self.status)
+                    pfad = updater.download_setup(info, melden)
             except Exception as e:
+                if fenster:
+                    self.im_ui(lambda: fenster.winfo_exists() and fenster.destroy())
                 self.im_ui(lambda f=e: messagebox.showerror(APP_NAME, f"Update fehlgeschlagen: {f}", parent=self))
                 self.im_ui(self.lauscher_fortsetzen)
                 return
+            schritt(1, "Pruefsumme stimmt.")
+            time.sleep(0.6)
+            schritt(2, f"Wird installiert. {APP_NAME} startet gleich neu.")
+            time.sleep(1.2)
             if info.get("beta"):
                 updater.zurueck_installieren(pfad)
             else:
                 updater.run_setup(pfad)   # der Installer startet Jarvis danach automatisch neu
+            schritt(3, "Neustart ...")
             self.im_ui(self.beenden)
 
         threading.Thread(target=laden, daemon=True).start()
@@ -3819,14 +3963,39 @@ class App(ctk.CTk):
         if not messagebox.askyesno(APP_NAME, text + "\n\nJetzt installieren? Jarvis startet danach neu.", parent=self):
             return
 
+        import oberflaeche
+
+        fenster = None
+        try:
+            fenster = oberflaeche.UpdateFenster(self, APP_NAME, APP_VERSION, info.get("name", "neu"),
+                                                farbe=getattr(self, "akzent", None))
+        except Exception:
+            traceback.print_exc()
+
+        def melden(text):
+            self.status(text)
+            if fenster:
+                self.im_ui(lambda t=text: fenster.winfo_exists() and fenster.melden(t))
+
+        def schritt(i, text):
+            if fenster:
+                self.im_ui(lambda: fenster.winfo_exists() and fenster.schritt(i, text))
+
         def laden():
             try:
-                dmg = mac_update.laden(info, self.status)
+                dmg = mac_update.laden(info, melden)
+                schritt(1, "Pruefsumme stimmt.")
+                time.sleep(0.6)
+                schritt(2, f"Wird installiert. {APP_NAME} startet gleich neu.")
                 mac_update.installieren(dmg, mac_update.app_pfad(), daten_ordner() / "update_protokoll.txt")
             except Exception as e:
+                if fenster:
+                    self.im_ui(lambda: fenster.winfo_exists() and fenster.destroy())
                 self.im_ui(lambda f=e: messagebox.showerror(APP_NAME, f"Update fehlgeschlagen: {f}", parent=self))
                 return
+            schritt(3, "Neustart ...")
             self.status("Update wird installiert - Jarvis startet gleich neu.")
+            time.sleep(0.8)
             self.im_ui(self.beenden)
 
         threading.Thread(target=laden, daemon=True).start()
@@ -5785,6 +5954,8 @@ class App(ctk.CTk):
         self._lernen_vormerken(sofort=True, verlauf=list(self.assistent.verlauf), start=self.assistent.lern_stand,
                                profil=profile().aktiv)
         self.assistent.neu()
+        for blase in self.chat._textbox.winfo_children():   # eingebettete Sprechblasen freigeben
+            blase.destroy()
         self.chat.configure(state="normal")
         self.chat.delete("1.0", "end")
         self.chat.configure(state="disabled")
@@ -9882,6 +10053,14 @@ def _selbsttest():
         return "Satzweise Ausgabe, Aussprache-Woerterbuch"
 
     pruefe("Stimme (satzweise, Aussprache)", stimme_pruefen)
+    def oberflaeche_pruefen():
+        import oberflaeche as ob
+
+        assert ob.akzent({"akzentfarbe": "#5fe0a0"}) == "#5fe0a0" and ob.akzent({"akzentfarbe": "rot"}) == ob.F["akzent"]
+        assert set(ob.ZUSTAND_TEXT) >= {"bereit", "hoert", "denkt", "spricht", "offline"}
+        assert all(hasattr(ob, n) for n in ("HudRing", "UpdateFenster", "knopf", "karte"))
+
+    pruefe("Oberflaeche (HUD-Stil, Update-Fenster)", oberflaeche_pruefen)
 
     def kalender_pruefen():
         import kalender_test

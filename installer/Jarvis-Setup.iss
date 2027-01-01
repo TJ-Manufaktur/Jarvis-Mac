@@ -27,6 +27,7 @@ AppUpdatesURL=https://github.com/{#Repo}/releases
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 PrivilegesRequired=lowest
 OutputBaseFilename=Jarvis-Setup
 OutputDir=..\dist-installer
@@ -34,7 +35,14 @@ SetupIconFile=..\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
+; HUD-Stil: dunkles Fenster (Inno Setup ab 6.6), eigene Bilder (tools/installer_bilder.py)
+#if Ver >= EncodeVer(6,6,0)
+WizardStyle=modern dark
+#else
 WizardStyle=modern
+#endif
+WizardImageFile=wizard_gross_100.bmp,wizard_gross_200.bmp
+WizardSmallImageFile=wizard_klein_100.bmp,wizard_klein_200.bmp
 CloseApplications=force
 RestartApplications=no
 ArchitecturesAllowed=x64compatible
@@ -44,6 +52,12 @@ UsePreviousTasks=yes
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[Messages]
+WelcomeLabel1=Willkommen bei {#AppName}
+WelcomeLabel2=In wenigen Schritten ist {#AppName} auf diesem PC eingerichtet. Die neueste Version wird dabei direkt heruntergeladen.%n%nAlles lässt sich später in den Einstellungen ändern.
+FinishedHeadingLabel={#AppName} ist bereit
+FinishedLabel={#AppName} wurde installiert und kann jetzt gestartet werden.
 
 [Tasks]
 Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Verknüpfungen:"

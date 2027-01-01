@@ -20,6 +20,10 @@ Persönlicher KI-Desktop-Assistent für Windows (nur privater Gebrauch). Sprache
   - Sprache: `vorlesen` (edge-tts), `aufnehmen`, `Aktivierungswort` (openWakeWord/Porcupine), `SPRACH_STOPP`.
   - HUD-Wallpaper: `hud_setzen(...)`, lokale Schnittstelle `127.0.0.1:8765/status`, Seite in `wallpaper/`.
   - `selbsttest()` – wird beim Bauen auf GitHub ausgeführt; muss "BESTANDEN" ergeben.
+- `oberflaeche.py` – Aussehen im HUD-Stil: Farben `F`, `knopf`/`karte`, `HudRing` (Canvas, zeichnet einmal, bewegt nur Winkel und
+  nur solange hoert/denkt/spricht oder Fortschritt), `UpdateFenster` (Aussenring = Fortschritt). Hauptfenster in
+  `App._oberflaeche_bauen` (Leiste links, Gespraech mit Blasen, rechts Ring/Lauschen/Persoenlichkeit), Ring folgt
+  `HUD_STATUS` in `App._ring_folgen`. Einstellung `akzentfarbe`. Installer-Bilder: `tools/installer_bilder.py NAME`.
 - `persoenlichkeit.py` – Charaktere (`CHARAKTERE`), Regler-Texte, Gedächtnis (Fakten mit Kategorie) und automatisches Lernen.
 - `alltag.py` – Timer/Wecker/Erinnerungen (`Planer`), Wetter (Open-Meteo), Nachrichten (RSS), Listen, PC-Steuerung, Systemstatus, Dolmetscher-Hilfen; `alltag_test.py` testet ohne Internet.
 - `medien.py` – Radio (radio-browser.info + Favoriten), neueste Podcast-Folge (Apple-Verzeichnis + RSS), Einschlafgeraeusche
